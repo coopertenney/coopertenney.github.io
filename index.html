@@ -226,6 +226,27 @@
     <li class="item">
       <div class="yr">2026</div>
       <div>
+        <h3 class="t"><a href="https://github.com/coopertenney/gopro-recover">gopro-recover</a></h3>
+        <p class="role">Forensic recovery of formatted GoPro footage</p>
+        <p class="d">
+          Built in one night to find a missing reef-survey transect across four formatted
+          SD cards. Off-the-shelf carvers returned 221 of 231 videos unplayable, because
+          GoPro interleaves each 4K clip on the card with its low-res preview file. The
+          tool reads the raw card, finds every surviving MP4 index, then walks the card
+          block by block and <strong>checks each block against the frame sizes the index
+          predicts</strong>, skipping the preview bursts. Rebuilt clips are byte-exact.
+          Thumbnail contact sheets per clip and index fingerprinting identify footage
+          when camera clocks lie.
+        </p>
+        <ul class="tags">
+          <li>Python</li><li>exFAT</li><li>MP4 internals</li><li>ffmpeg</li>
+        </ul>
+      </div>
+    </li>
+
+    <li class="item">
+      <div class="yr">2026</div>
+      <div>
         <h3 class="t"><a href="https://phipsicalbeta.github.io/pkp-calbeta/">Chapter HQ</a></h3>
         <p class="role">Operations platform for a 105-member Stanford fraternity</p>
         <p class="d">
