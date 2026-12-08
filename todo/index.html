@@ -168,7 +168,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .sw button[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
 .bdel{color:var(--red);font-size:14px;padding:4px 0;margin-right:14px;justify-self:start}
 .cal{display:flex;flex-direction:column;min-height:0;height:100%}
-.whead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:14px 20px 6px 60px}
+.whead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 20px 6px 16px;transition:padding-left .22s ease}
+.whead #trayBtn{align-self:center;padding:6px 8px}
+@media (min-width:761px){.wk:not(.trayoff) .whead{padding-left:346px}}
 .whead input{font:inherit;font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--ink);background:none;border:0;outline:none;padding:0;flex:1 1 220px;min-width:0;caret-color:var(--acc)}
 .whead input::placeholder{color:var(--ring)}
 .whead span{font-size:14px;color:var(--sub);white-space:nowrap}
@@ -255,7 +257,7 @@ body.wkmode .seg{display:none!important}
 <body>
 <header class="bar">
   <nav class="vt" aria-label="View"><button type="button" data-v="board" aria-pressed="true" title="Board (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></svg><span class="lbl">Board</span></button><button type="button" data-v="week" aria-pressed="false" title="Week (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">Week</span></button></nav>
-  <div id="wnav" hidden><button type="button" class="tb" id="trayBtn" aria-pressed="true" title="Blocks and calendars (B)" aria-label="Blocks and calendars"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button><button type="button" class="tb" id="wPrev" aria-label="Previous week">‹</button><button type="button" class="tb" id="wToday">Today</button><button type="button" class="tb" id="wNext" aria-label="Next week">›</button></div>
+  <div id="wnav" hidden><button type="button" class="tb" id="wPrev" aria-label="Previous week">‹</button><button type="button" class="tb" id="wToday">Today</button><button type="button" class="tb" id="wNext" aria-label="Next week">›</button></div>
   <span class="grow"></span>
   <nav class="seg" aria-label="Columns">
     <button type="button" data-go="0" aria-pressed="true">Today</button>
@@ -279,7 +281,7 @@ body.wkmode .seg{display:none!important}
     <div id="cals"></div>
   </aside>
   <div class="cal">
-    <div class="whead"><input id="wName" placeholder="Name this week" aria-label="Week name" autocomplete="off" spellcheck="true"><span id="wRange"></span></div>
+    <div class="whead"><button type="button" class="tb" id="trayBtn" aria-pressed="true" title="Blocks and calendars (B)" aria-label="Blocks and calendars"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button><input id="wName" placeholder="Name this week" aria-label="Week name" autocomplete="off" spellcheck="true"><span id="wRange"></span></div>
     <div class="chead" id="chead"></div>
     <div class="alld" id="alld" hidden></div>
     <div class="cbody" id="cbody"><div class="cgrid" id="cgrid"></div></div>
