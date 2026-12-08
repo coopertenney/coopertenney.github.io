@@ -119,15 +119,39 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .arow .x:hover{color:var(--red)}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:9px 14px;font-size:14px;display:flex;gap:14px;z-index:50}
 #toast button{color:var(--acc);font-weight:600}
-.wk{display:grid;grid-template-columns:230px minmax(0,1fr);height:100%;overflow:hidden}
-.tray{border-right:1px solid var(--line);background:var(--bar);overflow-y:auto;padding:16px 12px 40px;scrollbar-width:none}
+.wk{position:relative;height:100%;overflow:hidden}
+.tray{position:absolute;left:0;top:0;bottom:0;z-index:20;width:330px;max-width:88vw;border-right:1px solid var(--line);background:var(--bar);box-shadow:10px 0 34px rgb(0 0 0/.13);overflow-y:auto;padding:14px 14px 40px;scrollbar-width:none;transition:transform .22s ease,opacity .15s}
+.wk.trayoff .tray{transform:translateX(-104%);box-shadow:none;pointer-events:none}
+.tray.ghosted{opacity:.12;pointer-events:none}
+.thead{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+.thead h3{margin:4px!important}
+.thead .tb{padding:4px 8px;font-size:13px}
+.cfh{display:flex;align-items:center;gap:6px;margin:24px 0 2px}
+.cfh h3{flex:1;margin:4px!important}
+.cfh button{font-size:12px;color:var(--sub);padding:2px 6px;border-radius:6px}
+.cfh button:hover{background:var(--hov);color:var(--ink)}
+.cf{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border-radius:7px;font-size:14px;text-align:left;color:var(--ink)}
+.cf:hover{background:var(--hov)}
+.cf i{width:15px;height:15px;border-radius:4px;border:2px solid var(--c);flex:none;position:relative}
+.cf[aria-pressed=true] i{background:var(--c)}
+.cf[aria-pressed=true] i::after{content:"";position:absolute;left:3.5px;top:0;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cf[aria-pressed=false]{color:var(--sub)}
+.cf span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfx{font-size:13px;color:var(--acc);padding:8px 8px 0}
+.evp{position:fixed;z-index:40;width:280px;background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgb(0 0 0/.18);padding:12px 14px;display:grid;gap:4px;font-size:13px;color:var(--sub)}
+.evp b{font-size:16px;font-weight:600;color:var(--ink);border-left:3px solid var(--c);padding-left:8px;margin-bottom:4px}
+.evp .bdel{margin-top:8px}
+.blk.ev{cursor:pointer}
+.alld span{cursor:pointer}
 .tray::-webkit-scrollbar{display:none}
 .tray h3{font-size:13px;font-weight:600;color:var(--sub);margin:4px 4px 8px}
+.tray h4{margin-top:10px}
 .tray h3+#types{margin-bottom:2px}
 .tray h3.t2{margin-top:22px}
 .tray h4{font-size:12px;font-weight:500;color:var(--sub);margin:12px 4px 6px}
 .tray .empty{padding:4px}
 .tray .add{padding-left:8px}
+#trayBtn[aria-pressed=true]{color:var(--ink);background:var(--hov)}
 .tc{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-bottom:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:14px}
 .tc:hover{border-color:var(--ring)}
 .tc i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}
@@ -213,13 +237,9 @@ body.wkmode .seg{display:none!important}
   .f{height:30px;font-size:14px}
   .fm input{font-size:16px}
   .nt{font-size:14px}
-  .wk{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  .tray{border-right:0;border-bottom:1px solid var(--line);padding:8px;display:flex;gap:6px;overflow-x:auto;align-items:flex-start}
-  .tray h3{display:none}
-  #types{display:flex;gap:6px;align-items:flex-start;flex:none}
-  .tc{margin:0;flex:none;min-height:36px}
-  .ted{flex:0 0 240px;margin:0}
-  .tray .add{flex:none;width:auto;white-space:nowrap;padding:8px}
+  .tray{width:86vw}
+  .tc{min-height:40px}
+  .evp{left:12px!important;right:12px;width:auto}
   .cal{overflow-x:auto;scrollbar-width:none}
   .cal::-webkit-scrollbar{display:none}
   .chead,.cbody{min-width:calc(44px + 7 * 34vw)}
@@ -235,7 +255,7 @@ body.wkmode .seg{display:none!important}
 <body>
 <header class="bar">
   <nav class="vt" aria-label="View"><button type="button" data-v="board" aria-pressed="true" title="Board (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></svg><span class="lbl">Board</span></button><button type="button" data-v="week" aria-pressed="false" title="Week (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">Week</span></button></nav>
-  <div id="wnav" hidden><button type="button" class="tb" id="wPrev" aria-label="Previous week">‹</button><button type="button" class="tb" id="wToday">Today</button><button type="button" class="tb" id="wNext" aria-label="Next week">›</button></div>
+  <div id="wnav" hidden><button type="button" class="tb" id="trayBtn" aria-pressed="true" title="Blocks and calendars (B)" aria-label="Blocks and calendars"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button><button type="button" class="tb" id="wPrev" aria-label="Previous week">‹</button><button type="button" class="tb" id="wToday">Today</button><button type="button" class="tb" id="wNext" aria-label="Next week">›</button></div>
   <span class="grow"></span>
   <nav class="seg" aria-label="Columns">
     <button type="button" data-go="0" aria-pressed="true">Today</button>
@@ -252,10 +272,11 @@ body.wkmode .seg{display:none!important}
   <section class="col" data-col="later"><div class="head"><h2>For later</h2><p id="sub-later"></p></div><ul class="list" id="list-later"></ul></section>
 </main>
 <section class="wk" id="week" hidden aria-label="Week">
-  <aside class="tray">
-    <h3>Blocks</h3>
+  <aside class="tray" id="tray">
+    <div class="thead"><h3>Blocks</h3><button type="button" class="tb" id="trayHide">Hide</button></div>
     <div id="types"></div>
     <button type="button" class="add" id="addType"><i></i>New block type</button>
+    <div id="cals"></div>
   </aside>
   <div class="cal">
     <div class="whead"><input id="wName" placeholder="Name this week" aria-label="Week name" autocomplete="off" spellcheck="true"><span id="wRange"></span></div>
@@ -278,6 +299,7 @@ body.wkmode .seg{display:none!important}
   <div class="alist" id="alist"></div>
 </aside>
 <div class="acct" id="acct" hidden role="dialog" aria-label="Account"></div>
+<div class="evp" id="evp" hidden role="dialog" aria-label="Calendar event"></div>
 <div id="ind"></div>
 <div id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo">Undo</button></div>
 <script>
@@ -300,6 +322,8 @@ function fix(s) {
   s.types = Array.isArray(s.types) ? s.types : JSON.parse(JSON.stringify(DEF_TYPES));
   s.blocks = Array.isArray(s.blocks) ? s.blocks : [];
   s.weekNames = s.weekNames && typeof s.weekNames === "object" && !Array.isArray(s.weekNames) ? s.weekNames : {};
+  s.hiddenCals = Array.isArray(s.hiddenCals) ? s.hiddenCals : [];
+  s.hiddenEvents = Array.isArray(s.hiddenEvents) ? s.hiddenEvents : [];
   return s;
 }
 let state = blank();
@@ -596,7 +620,7 @@ cols.addEventListener("pointercancel", () => endDrag(false));
 segs.forEach(b => b.onclick = () => cols.children[b.dataset.go].scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" }));
 cols.addEventListener("scroll", () => { const k = Math.round(cols.scrollLeft / Math.max(1, cols.clientWidth)); segs.forEach((b, i) => b.setAttribute("aria-pressed", String(i === k))); }, { passive: true });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { $("arch").hidden = true; if (drag) endDrag(false); closeBed(); if (tedId) { tedId = null; renderTray(); } }
+  if (e.key === "Escape") { closeEvp(); $("arch").hidden = true; if (drag) endDrag(false); closeBed(); if (tedId) { tedId = null; renderTray(); } }
   if (e.target.closest("input,textarea,[contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
   const inWeek = !$("week").hidden;
   if (!inWeek && ["1", "2", "3"].includes(e.key)) { e.preventDefault(); newLine(COLS[e.key - 1]); }
@@ -604,6 +628,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "w") setView(inWeek ? "board" : "week");
   else if (inWeek && e.key === "ArrowLeft") { wkOff--; renderWeek(); }
   else if (inWeek && e.key === "ArrowRight") { wkOff++; renderWeek(); }
+  else if (inWeek && e.key === "b") $("trayBtn").click();
   else if (inWeek && e.key === "t") { wkOff = 0; renderWeek(); scrollToNow(); }
 });
 
@@ -643,9 +668,13 @@ function blkHtml(o) {
     '<button type="button" class="bk" aria-label="' + (done ? "Mark not done" : "Mark done") + '"></button><b>' + esc(nameOf(b)) + (b.repeat ? " <em>↻</em>" : "") + "</b><span>" + hm(b.start) + " – " + hm(b.start + b.dur) + "</span>" +
     (b.note && !sm ? "<span>" + esc(b.note) + "</span>" : "") + '<i class="rs"></i></div>';
 }
+const calKey = ev => (ev.src || "") + "|" + (ev.cal || "");
+const evColor = ev => /^#[0-9a-f]{6}$/i.test(ev.color) ? ev.color : "#8e8e93";
+const shown = ev => !state.hiddenCals.includes(calKey(ev)) && !state.hiddenEvents.includes(ev.id);
 function evOcc(days) {
   const out = [], all = {};
   for (const ev of (cal.events || [])) {
+    if (!shown(ev)) continue;
     if (ev.allDay) { for (const d of days) if (d >= ev.start && d <= (ev.end || ev.start)) (all[d] = all[d] || []).push(ev); continue; }
     const s = new Date(ev.start), e = new Date(ev.end); if (isNaN(s) || isNaN(e)) continue;
     for (const d of days) {
@@ -660,7 +689,7 @@ function evOcc(days) {
 function evHtml(o) {
   const ev = o.ev, b = o.b, top = (b.start - START) / 60 * H, h = Math.max(12, b.dur / 60 * H - 2), w = 100 / o.n, sm = h < 34;
   const tip = ev.title + " · " + hm(b.start) + " – " + hm(b.start + b.dur) + (ev.loc ? " · " + ev.loc : "") + " · " + ev.cal;
-  return '<div class="blk ev' + (sm ? " sm" : "") + '" title="' + esc(tip) + '" style="--c:' + esc(/^#[0-9a-f]{6}$/i.test(ev.color) ? ev.color : "#8e8e93") + ";top:" + top + "px;height:" + h + "px;left:calc(" + o.lane * w + "% + 2px);width:calc(" + w + '% - 4px)"><b>' + esc(ev.title || "Event") + "</b><span>" + hm(b.start) + " – " + hm(b.start + b.dur) + "</span>" + (ev.loc && !sm ? "<span>" + esc(ev.loc) + "</span>" : "") + "</div>";
+  return '<div class="blk ev' + (sm ? " sm" : "") + '" data-ev="' + esc(ev.id) + '" data-d="' + o.date + '" title="' + esc(tip) + '" style="--c:' + esc(evColor(ev)) + ";top:" + top + "px;height:" + h + "px;left:calc(" + o.lane * w + "% + 2px);width:calc(" + w + '% - 4px)"><b>' + esc(ev.title || "Event") + "</b><span>" + hm(b.start) + " – " + hm(b.start + b.dur) + "</span>" + (ev.loc && !sm ? "<span>" + esc(ev.loc) + "</span>" : "") + "</div>";
 }
 function renderCal() {
   if ($("week").hidden) return;
@@ -673,7 +702,7 @@ function renderCal() {
   const oc = occ(ws), evs = evOcc(days), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   const anyAll = days.some(d => evs.all[d]);
   $("alld").hidden = !anyAll;
-  if (anyAll) $("alld").innerHTML = "<div></div>" + days.map(d => "<div>" + (evs.all[d] || []).map(ev => '<span style="--c:' + esc(/^#[0-9a-f]{6}$/i.test(ev.color) ? ev.color : "#8e8e93") + '" title="' + esc(ev.title + " · " + ev.cal) + '">' + esc(ev.title || "Event") + "</span>").join("") + "</div>").join("");
+  if (anyAll) $("alld").innerHTML = "<div></div>" + days.map(d => "<div>" + (evs.all[d] || []).map(ev => '<span data-ev="' + esc(ev.id) + '" data-d="' + d + '" style="--c:' + esc(evColor(ev)) + '" title="' + esc(ev.title + " · " + ev.cal) + '">' + esc(ev.title || "Event") + "</span>").join("") + "</div>").join("");
   let html = '<div class="gut">' + Array.from({ length: 16 }, (_, i) => '<span style="top:' + ((i + 8) * 60 - START) / 60 * H + 'px">' + hm((i + 8) * 60) + "</span>").join("") + "</div>";
   for (const d of days) {
     const items = oc.filter(o => o.date === d).concat(evs.out.filter(o => o.date === d)).sort((x, y) => x.b.start - y.b.start || y.b.dur - x.b.dur);
@@ -690,8 +719,59 @@ function tedHtml(t) {
 }
 function renderTray() {
   if ($("week").hidden) return;
+  renderCals();
   $("types").innerHTML = state.types.map(t => '<div class="tc" data-type="' + esc(t.id) + '" style="--c:' + esc(t.color) + '" title="Drag onto the week · click to edit"><i></i><span>' + esc(t.name) + "</span></div>" + (tedId === t.id ? tedHtml(t) : "")).join("") || '<p class="empty">No block types yet.</p>';
 }
+function calList() {
+  if (Array.isArray(cal.calendars) && cal.calendars.length) return cal.calendars;
+  const seen = new Map(); for (const ev of (cal.events || [])) if (!seen.has(calKey(ev))) seen.set(calKey(ev), { cal: ev.cal, src: ev.src || "", color: ev.color }); return [...seen.values()];
+}
+function renderCals() {
+  const list = calList(); if (!list.length) { $("cals").innerHTML = ""; return; }
+  const groups = {}; for (const c of list) (groups[c.src || "Calendars"] = groups[c.src || "Calendars"] || []).push(c);
+  const ids = new Set((cal.events || []).map(e => e.id)), nHid = state.hiddenEvents.filter(id => ids.has(id)).length;
+  $("cals").innerHTML = '<div class="cfh"><h3>Calendars</h3><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>' +
+    Object.entries(groups).map(([src, cs]) => (Object.keys(groups).length > 1 ? "<h4>" + esc(src) + "</h4>" : "") + cs.map(c => {
+      const k = (c.src || "") + "|" + (c.cal || ""), on = !state.hiddenCals.includes(k);
+      return '<button type="button" class="cf" data-ck="' + esc(k) + '" aria-pressed="' + on + '" style="--c:' + esc(evColor(c)) + '"><i></i><span>' + esc(c.cal || "Calendar") + "</span></button>";
+    }).join("")).join("") +
+    (nHid ? '<button type="button" class="cfx" id="unhide">Show ' + nHid + " hidden event" + (nHid > 1 ? "s" : "") + "</button>" : "");
+}
+$("cals").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.ck) { const k = b.dataset.ck; state.hiddenCals = state.hiddenCals.includes(k) ? state.hiddenCals.filter(x => x !== k) : state.hiddenCals.concat(k); }
+  else if (b.dataset.all) state.hiddenCals = b.dataset.all === "1" ? [] : calList().map(c => (c.src || "") + "|" + (c.cal || ""));
+  else if (b.id === "unhide") { const ids = new Set((cal.events || []).map(e => e.id)); state.hiddenEvents = state.hiddenEvents.filter(id => !ids.has(id)); }
+  else return;
+  save(); renderWeek();
+});
+// event popover: details + hide this event
+function openEvp(el) {
+  const ev = (cal.events || []).find(x => x.id === el.dataset.ev); if (!ev) return;
+  const p = $("evp"), when = ev.allDay ? "All day" : (() => { const s = new Date(ev.start), e = new Date(ev.end); return hm(s.getHours() * 60 + s.getMinutes()) + " – " + hm(e.getHours() * 60 + e.getMinutes()); })();
+  const dd = kd(el.dataset.d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  p.style.setProperty("--c", evColor(ev)); p.dataset.id = ev.id;
+  p.innerHTML = "<b>" + esc(ev.title || "Event") + "</b><span>" + esc(dd + " · " + when) + "</span>" + (ev.loc ? "<span>" + esc(ev.loc) + "</span>" : "") +
+    "<span>" + esc(ev.cal + (ev.src ? " · " + ev.src : "")) + '</span><button type="button" class="bdel" id="evHide">Hide this event</button>';
+  p.hidden = false;
+  const r = el.getBoundingClientRect(), h = p.offsetHeight;
+  let left = r.right + 8; if (left + 280 > innerWidth - 8) left = r.left - 288;
+  p.style.left = Math.max(8, left) + "px"; p.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + "px";
+}
+const closeEvp = () => { $("evp").hidden = true; };
+$("evp").addEventListener("click", e => {
+  if (e.target.id !== "evHide") return;
+  remember("Event hidden"); state.hiddenEvents.push($("evp").dataset.id); closeEvp(); save(); renderWeek();
+});
+document.addEventListener("pointerdown", e => { if (!$("evp").hidden && !e.target.closest("#evp,[data-ev]")) closeEvp(); });
+// drawer toggle
+function setTray(on) {
+  $("week").classList.toggle("trayoff", !on); $("trayBtn").setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem("todo-tray", on ? "1" : "0"); } catch {}
+}
+$("trayBtn").onclick = () => setTray($("week").classList.contains("trayoff"));
+$("trayHide").onclick = () => setTray(false);
+setTray((() => { try { const v = localStorage.getItem("todo-tray"); return v ? v === "1" : innerWidth > 760; } catch { return true; } })());
 function renderWeek() { if ($("week").hidden || wd) return; renderTray(); renderCal(); if (bedRef && !findBlock(bedRef.id)) closeBed(); }
 function scrollToNow() {
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
@@ -781,6 +861,7 @@ const week = $("week");
 const rawMin = (dayEl, y) => START + (y - dayEl.getBoundingClientRect().top) / H * 60;
 const dayAt = (x, y) => document.elementFromPoint(x, y)?.closest(".day");
 week.addEventListener("click", e => {
+  const evEl = e.target.closest("[data-ev]"); if (evEl) { openEvp(evEl); return; }
   const bk = e.target.closest(".bk"); if (!bk) return;
   const el = bk.closest(".blk"), b = findBlock(el.dataset.b); if (!b) return;
   const d = el.dataset.d; b.doneOn = b.doneOn || [];
@@ -803,6 +884,7 @@ function startWd() {
     wd.kind = "new"; wd.make = t ? { typeId: t.id } : { taskId: task.id, title: task.text };
     wd.dur = t ? 60 : Math.max(15, snap(Number(task.minutes) || 30));
     wd.color = t ? t.color : "#e0a400"; wd.name = t ? t.name : task.text;
+    $("tray").classList.add("ghosted");
     const g = wd.tc.cloneNode(true); g.classList.add("wghost"); g.style.width = wd.tc.offsetWidth + "px"; document.body.appendChild(g); wd.ghost = g;
   } else if (wd.blk) {
     const b = wd.b = findBlock(wd.blk.dataset.b); if (!b) { wd = null; return; }
@@ -838,7 +920,7 @@ week.addEventListener("pointermove", e => {
 });
 function endWd(commit) {
   if (!wd) return;
-  const d = wd; wd = null; d.ghost?.remove(); d.pv?.remove(); d.blk?.classList.remove("moving");
+  const d = wd; wd = null; $("tray").classList.remove("ghosted"); d.ghost?.remove(); d.pv?.remove(); d.blk?.classList.remove("moving");
   if (!d.on) {
     if (commit && d.blk) openBed(d.blk);
     else if (commit && d.tc && d.tc.dataset.type) { tedId = tedId === d.tc.dataset.type ? null : d.tc.dataset.type; renderTray(); }
@@ -917,7 +999,7 @@ function flush() {
 }
 function take(r) {
   if (!r || !r.key) return;
-  if (r.key === "calendar") { cal = r.data || { events: [] }; keep(CALC, cal); renderCal(); return; }
+  if (r.key === "calendar") { cal = r.data || { events: [] }; keep(CALC, cal); renderWeek(); return; }
   if (r.key !== "board") return;
   synced = true;
   if (r.rev === meta.baseRev) { if (meta.dirty) flush(); return; }
