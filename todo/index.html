@@ -976,12 +976,15 @@ function boot() {
   if (!window.supabase || SB_URL.startsWith("__")) { synced = true; checkDay(); idle(); return; }
   sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "todo-auth" } });
   sb.auth.onAuthStateChange((ev, session) => {
-    const u = session?.user || null, changed = (u && u.id) !== (user && user.id);
+    const u = session?.user || null, changed = (u ? u.id : null) !== (user ? user.id : null);
     user = u;
-    if (!changed) return;
-    if (user) { listen(); pull(); }
-    else { if (chan) { sb.removeChannel(chan); chan = null; } synced = true; checkDay(); idle(); }
+    // Supabase calls must not run inside this callback, so start sync on the next tick.
+    if (changed && user) { setTimeout(() => { listen(); pull(); }, 0); return; }
+    if (changed && chan) { sb.removeChannel(chan); chan = null; }
+    if (!user) { synced = true; checkDay(); }
+    idle();
   });
+  idle();
 }
 window.addEventListener("online", () => { idle(); pull(); });
 window.addEventListener("offline", idle);
