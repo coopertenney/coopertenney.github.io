@@ -326,6 +326,7 @@ function fix(s) {
   s.weekNames = s.weekNames && typeof s.weekNames === "object" && !Array.isArray(s.weekNames) ? s.weekNames : {};
   s.hiddenCals = Array.isArray(s.hiddenCals) ? s.hiddenCals : [];
   s.hiddenEvents = Array.isArray(s.hiddenEvents) ? s.hiddenEvents : [];
+  s.gone = Array.isArray(s.gone) ? s.gone : [];
   return s;
 }
 let state = blank();
@@ -355,6 +356,8 @@ function normalize() {
 }
 let undoSnap = null;
 function remember(msg) { undoSnap = JSON.stringify(state); toast(msg); }
+// ids deleted on purpose, so a merge with another device can't bring them back
+function bury(ids) { state.gone = state.gone.concat(ids.filter(Boolean)).slice(-2000); }
 
 function fmtMin(m) { m = Number(m); if (!m) return ""; const h = Math.floor(m / 60), r = m % 60; return h ? h + "h" + (r ? " " + r + "m" : "") : r + "m"; }
 function fmtDue(due) {
@@ -509,7 +512,7 @@ cols.addEventListener("click", e => {
     remember("Completed"); archive(id); return;
   }
   const xd = e.target.closest(".xd");
-  if (xd) { remember("Task deleted"); takeBlock(idOf(xd)); render(); save(); return; }
+  if (xd) { remember("Task deleted"); bury(takeBlock(idOf(xd)).map(t => t.id)); render(); save(); return; }
   if (e.target.closest(".fx")) { const f = find(idOf(e.target)); if (f) { delete f.t.due; render(); save(); } return; }
   if (e.target.matches(".fd input")) { try { e.target.showPicker(); } catch {} return; }
   const body = e.target.closest(".body");
@@ -544,7 +547,7 @@ $("archQ").oninput = renderArchive;
 $("alist").addEventListener("click", e => {
   const row = e.target.closest(".arow"); if (!row) return;
   const i = Number(row.dataset.ai), t = state.archive[i]; if (!t) return;
-  if (e.target.closest(".x")) { remember("Deleted from archive"); state.archive.splice(i, 1); }
+  if (e.target.closest(".x")) { remember("Deleted from archive"); bury(state.archive.splice(i, 1).map(a => a.id)); }
   else if (e.target.closest(".chk")) {
     state.archive.splice(i, 1);
     const { subs, doneAt, from, ...p } = t;
@@ -810,7 +813,7 @@ $("types").addEventListener("click", e => {
   else if (e.target.closest("[data-tdel]")) {
     remember("Block type deleted");
     state.blocks.forEach(b => { if (b.typeId === t.id && !b.title) b.title = t.name; });
-    state.types = state.types.filter(x => x !== t); tedId = null; save(); renderWeek();
+    bury([t.id]); state.types = state.types.filter(x => x !== t); tedId = null; save(); renderWeek();
   }
 });
 $("addType").onclick = () => {
@@ -853,10 +856,10 @@ $("bRep").onchange = e => { const b = bb(); if (!b) return; b.repeat = e.target.
 $("bDel").onclick = () => {
   const b = bb(); if (!b) return;
   if (b.repeat) { remember("Removed from this week"); (b.skip = b.skip || []).push(bedRef.date); }
-  else { remember("Block deleted"); state.blocks = state.blocks.filter(x => x !== b); }
+  else { remember("Block deleted"); bury([b.id]); state.blocks = state.blocks.filter(x => x !== b); }
   closeBed(); save(); renderCal();
 };
-$("bDelAll").onclick = () => { const id = bedRef && bedRef.id; remember("Block deleted"); state.blocks = state.blocks.filter(x => x.id !== id); closeBed(); save(); renderCal(); };
+$("bDelAll").onclick = () => { const id = bedRef && bedRef.id; remember("Block deleted"); bury([id]); state.blocks = state.blocks.filter(x => x.id !== id); closeBed(); save(); renderCal(); };
 
 // drag: tray -> calendar, move, resize, draw on empty time
 const week = $("week");
@@ -999,6 +1002,32 @@ function flush() {
   })().catch(e => { lastErr = online() ? (e && (e.message || e.code)) || "error" : ""; })
     .finally(() => { inflight = null; if (again || (meta.dirty && seq !== mySeq)) flush(); else idle(); });
 }
+// Combine two versions of the board. "win" is the more recently edited one and decides order, text and settings;
+// anything that exists only in "lose" (and wasn't deliberately deleted or archived) is added in, never dropped.
+function mergeBoards(win, lose) {
+  win = fix(JSON.parse(JSON.stringify(win))); lose = fix(JSON.parse(JSON.stringify(lose)));
+  const gone = new Set(win.gone.concat(lose.gone)), have = new Set();
+  for (const c of COLS) win.cols[c].forEach(t => have.add(t.id));
+  win.archive.forEach(a => { have.add(a.id); (a.subs || []).forEach(x => have.add(x.id)); });
+  for (const c of COLS) {
+    const out = win.cols[c]; let top = 0;
+    lose.cols[c].forEach((t, i) => {
+      if (have.has(t.id) || gone.has(t.id) || !String(t.text || "").trim()) return;
+      let at = -1; for (let j = i - 1; j >= 0 && at < 0; j--) at = out.findIndex(x => x.id === lose.cols[c][j].id);
+      if (at >= 0) out.splice(at + 1, 0, t); else out.splice(top++, 0, t);
+      have.add(t.id);
+    });
+    if (out[0]) out[0].indent = 0;
+  }
+  const extra = lose.archive.filter(a => !have.has(a.id) && !gone.has(a.id));
+  if (extra.length) win.archive = win.archive.concat(extra).sort((a, b) => String(b.doneAt || "").localeCompare(String(a.doneAt || "")));
+  const bIds = new Set(win.blocks.map(b => b.id)); lose.blocks.forEach(b => { if (!bIds.has(b.id) && !gone.has(b.id)) win.blocks.push(b); });
+  const tIds = new Set(win.types.map(t => t.id)); lose.types.forEach(t => { if (!tIds.has(t.id) && !gone.has(t.id)) win.types.push(t); });
+  win.weekNames = Object.assign({}, lose.weekNames, win.weekNames);
+  win.gone = [...gone].slice(-2000);
+  if (lose.day > win.day) win.day = lose.day;
+  return win;
+}
 function take(r) {
   if (!r || !r.key) return;
   if (r.key === "calendar") { cal = r.data || { events: [] }; keep(CALC, cal); renderWeek(); return; }
@@ -1006,7 +1035,13 @@ function take(r) {
   synced = true;
   if (r.rev === meta.baseRev) { if (meta.dirty) flush(); return; }
   if (mine.has(r.rev)) return;
-  if (meta.dirty && meta.editedAt > Date.parse(r.updated_at || 0)) { meta.baseRev = r.rev; keep(META, meta); flush(); return; }
+  if (meta.dirty) {
+    // both sides changed: merge so nothing added on either device is lost
+    const mineNewer = meta.editedAt > Date.parse(r.updated_at || 0);
+    state = mineNewer ? mergeBoards(state, r.data || {}) : mergeBoards(r.data || {}, state);
+    meta.baseRev = r.rev; keep(META, meta); keep(CACHE, state); if (!editing()) { render(); renderWeek(); }
+    clearTimeout(timer); flush(); return;
+  }
   pending = JSON.parse(JSON.stringify(r.data || {})); meta.baseRev = r.rev; meta.dirty = false; keep(META, meta);
   applyPending();
 }
