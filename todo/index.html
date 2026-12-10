@@ -94,9 +94,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .fm input::placeholder{color:var(--sub)}
 .fm input::-webkit-inner-spin-button,.fm input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .fm.blank .u{display:none}
-.fx{color:var(--sub);font-size:16px;line-height:1;padding:0 4px;height:24px}
+.fx{color:var(--sub);font-size:17px;line-height:1;padding:0 6px;height:24px;margin-left:-4px;border-radius:6px}
+.fx:hover{background:var(--hov)}
 .fx:hover{color:var(--ink)}
 .row:not(:focus-within) .blank,.row:not(:focus-within) .fx{display:none}
+@media (hover:hover){.row:hover .fx{display:inline-block}}
 .seg button.drop{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--ink)}
 .row.dragging{opacity:.3}
 .add{display:flex;align-items:center;gap:8px;padding:9px 0 9px 22px;color:var(--sub);cursor:text;width:100%;text-align:left}
@@ -394,8 +396,9 @@ function rowHtml(t) {
     '<div class="nt' + (t.note ? "" : " blank") + '" tabindex="-1">' + (t.note ? linkify(t.note) : "") + "</div>" +
     '<div class="fl' + (t.due || t.minutes ? "" : " blank") + '">' +
     '<label class="f fd' + (t.due ? "" : " blank") + (due && due.over && !t.done ? " od" : "") + '" title="Date">' + CAL + "<span>" + (due ? esc(due.label) : "Add date") + '</span><input type="date" value="' + esc(t.due || "") + '" aria-label="Date"></label>' +
-    (t.due ? '<button type="button" class="fx" aria-label="Clear date">×</button>' : "") +
+    (t.due ? '<button type="button" class="fx" data-k="due" aria-label="Remove date" title="Remove date">×</button>' : "") +
     '<label class="f fm' + (t.minutes ? "" : " blank") + '" title="Time needed">' + CLOCK + '<input type="number" min="0" inputmode="numeric" value="' + esc(t.minutes || "") + '" placeholder="Add time" aria-label="Minutes"><span class="u">min</span></label>' +
+    (t.minutes ? '<button type="button" class="fx" data-k="minutes" aria-label="Remove time" title="Remove time">×</button>' : "") +
     "</div></div>" +
     '<button type="button" class="xd" aria-label="Delete task" title="Delete">×</button></li>';
 }
@@ -443,6 +446,8 @@ function newLine(c) {
   a.push(t); render(); focusLine(t.id, 0);
 }
 const cols = $("cols");
+// Safari doesn't focus buttons: keep focus in the row so the remove × doesn't vanish mid-click
+cols.addEventListener("mousedown", e => { if (e.target.closest(".fx")) e.preventDefault(); });
 cols.addEventListener("input", e => {
   const el = e.target, id = idOf(el), f = id && find(id); if (!f) return;
   if (el.classList.contains("txt")) f.t.text = el.textContent.replace(/\n/g, " ");
@@ -513,7 +518,7 @@ cols.addEventListener("click", e => {
   }
   const xd = e.target.closest(".xd");
   if (xd) { remember("Task deleted"); bury(takeBlock(idOf(xd)).map(t => t.id)); render(); save(); return; }
-  if (e.target.closest(".fx")) { const f = find(idOf(e.target)); if (f) { delete f.t.due; render(); save(); } return; }
+  if (e.target.closest(".fx")) { const f = find(idOf(e.target)); if (f) { delete f.t[e.target.closest(".fx").dataset.k === "minutes" ? "minutes" : "due"]; render(); save(); } return; }
   if (e.target.matches(".fd input")) { try { e.target.showPicker(); } catch {} return; }
   const body = e.target.closest(".body");
   if (body && !e.target.closest(".txt,a,.nt,.fl")) focusLine(idOf(body));
