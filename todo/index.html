@@ -591,7 +591,7 @@ cols.addEventListener("pointerdown", e => {
   e.preventDefault();
   const id = idOf(grip), f = find(id); if (!f) return;
   const n = blockLen(state.cols[f.c], f.i);
-  drag = { id, ids: new Set(state.cols[f.c].slice(f.i, f.i + n).map(t => t.id)), single: n === 1, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, row: grip.closest(".row") };
+  drag = { id, ids: new Set(state.cols[f.c].slice(f.i, f.i + n).map(t => t.id)), single: n === 1, wasSub: f.t.indent === 1, fromCol: f.c, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, row: grip.closest(".row") };
   try { grip.setPointerCapture(e.pointerId); } catch {}
 });
 function target(x, y) {
@@ -603,8 +603,10 @@ function target(x, y) {
   const rows = [...list.querySelectorAll(".row")].filter(r => !drag.ids.has(r.dataset.id));
   let idx = items.length;
   for (const r of rows) { const b = r.getBoundingClientRect(); if (y < b.top + b.height / 2) { idx = items.findIndex(t => t.id === r.dataset.id); break; } }
+  // dropping never creates a subtask (that takes Tab); a subtask moved within its own list's groups stays one
   let indent = 0;
-  if (drag.single) { if (items[idx] && items[idx].indent === 1) indent = 1; else if (items[idx - 1] && x - lr.left > 72) indent = 1; }
+  const inGroup = (items[idx] && items[idx].indent === 1) || (items[idx - 1] && items[idx - 1].indent === 1);
+  if (drag.single && drag.wasSub && c === drag.fromCol && inGroup) indent = 1;
   else while (items[idx] && items[idx].indent === 1) idx++;
   let lineY;
   const at = items[idx] && list.querySelector('.row[data-id="' + CSS.escape(items[idx].id) + '"]');
