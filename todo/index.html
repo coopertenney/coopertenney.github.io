@@ -57,7 +57,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .col{display:flex;flex-direction:column;height:100%;border-left:1px solid var(--line);overflow:hidden}
 .col:first-child{border-left:0}
 .head{padding:22px 24px 10px;position:relative}
-.plus{position:absolute;right:16px;top:20px;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:26px;font-weight:300;line-height:1;color:var(--acc)}
+.plus{display:grid;place-items:center;width:28px;height:28px;margin:6px 0 0 18px;border-radius:7px;font-size:24px;font-weight:300;line-height:1;color:var(--acc)}
 .plus:hover{background:var(--hov)}
 .head h2{margin:0;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
 .head p{margin:4px 0 0;font-size:13px;color:var(--sub)}
@@ -234,7 +234,7 @@ body.wkmode .seg{display:none!important}
   .cols::-webkit-scrollbar{display:none}
   .col{flex:0 0 100%;scroll-snap-align:start;border-left:0}
   .head{padding:16px 16px 8px}
-  .plus{top:13px;right:10px;width:40px;height:40px;font-size:30px}
+  .plus{width:40px;height:40px;margin-left:12px;font-size:30px}
   .list{padding:4px 8px 40vh 8px}
   .txt{font-size:17px}
   .chk{width:22px;height:22px;margin-top:9px}
@@ -274,9 +274,9 @@ body.wkmode .seg{display:none!important}
   <button type="button" class="tb" id="archBtn" title="Archive (A)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg><span class="lbl" id="archCount">Archive</span></button>
 </header>
 <main class="cols" id="cols">
-  <section class="col" data-col="today"><div class="head"><h2>Today</h2><button type="button" class="plus" data-add="today" aria-label="New task in Today" title="New task">+</button><p id="sub-today"></p></div><ul class="list" id="list-today"></ul></section>
-  <section class="col" data-col="todo"><div class="head"><h2>Todo</h2><button type="button" class="plus" data-add="todo" aria-label="New task in Todo" title="New task">+</button><p id="sub-todo"></p></div><ul class="list" id="list-todo"></ul></section>
-  <section class="col" data-col="later"><div class="head"><h2>For later</h2><button type="button" class="plus" data-add="later" aria-label="New task in For later" title="New task">+</button><p id="sub-later"></p></div><ul class="list" id="list-later"></ul></section>
+  <section class="col" data-col="today"><div class="head"><h2>Today</h2><p id="sub-today"></p></div><ul class="list" id="list-today"></ul></section>
+  <section class="col" data-col="todo"><div class="head"><h2>Todo</h2><p id="sub-todo"></p></div><ul class="list" id="list-todo"></ul></section>
+  <section class="col" data-col="later"><div class="head"><h2>For later</h2><p id="sub-later"></p></div><ul class="list" id="list-later"></ul></section>
 </main>
 <section class="wk" id="week" hidden aria-label="Week">
   <aside class="tray" id="tray">
@@ -420,9 +420,9 @@ function render() {
   normalize();
   for (const c of COLS) {
     const a = state.cols[c];
-    $("list-" + c).innerHTML = a.length ? a.map(rowHtml).join("") :
-      '<li class="empty">' + EMPTY[c] + '</li><li><button type="button" class="add" data-add="' + c + '"><i></i>New task</button></li>';
-    document.querySelector('.plus[data-add="' + c + '"]').hidden = !a.length;
+    $("list-" + c).innerHTML = a.length
+      ? a.map(rowHtml).join("") + '<li><button type="button" class="plus" data-add="' + c + '" aria-label="New task" title="New task">+</button></li>'
+      : '<li class="empty">' + EMPTY[c] + '</li><li><button type="button" class="add" data-add="' + c + '"><i></i>New task</button></li>';
   }
   renderHeads();
   if (!$("arch").hidden) renderArchive();
