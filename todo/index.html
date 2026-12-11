@@ -104,6 +104,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .fx:hover{color:var(--ink)}
 .row:not(:focus-within) .blank,.row:not(:focus-within) .fx{display:none}
 @media (hover:hover){.row:hover .fx{display:inline-block}}
+.fi{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.row:not(:focus-within) .fi{display:none}
+@media (hover:hover) and (pointer:fine){.fi{display:none!important}}
 .seg button.drop{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--ink)}
 .row.dragging{opacity:.3}
 .add{display:flex;align-items:center;gap:8px;padding:9px 0 9px 22px;color:var(--sub);cursor:text;width:100%;text-align:left}
@@ -401,9 +404,11 @@ function linkify(text) {
 const GRIP = '<svg viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
 const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const IND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6a3 3 0 0 0 3 3h12M15 10l4 4-4 4"/></svg>';
+const OUTD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M9 8l-4 4 4 4"/></svg>';
 const PE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
 let rendering = false;
-function rowHtml(t) {
+function rowHtml(t, i) {
   const due = fmtDue(t.due);
   return '<li class="row' + (t.done ? " done" : "") + '" data-id="' + esc(t.id) + '" style="--i:' + (t.indent ? 1 : 0) + '">' +
     '<span class="grip" title="Drag to move" aria-hidden="true">' + GRIP + "</span>" +
@@ -415,6 +420,7 @@ function rowHtml(t) {
     (t.due ? '<button type="button" class="fx" data-k="due" aria-label="Remove date" title="Remove date">×</button>' : "") +
     '<label class="f fm' + (t.minutes ? "" : " blank") + '" title="Time needed">' + CLOCK + '<input type="number" min="0" inputmode="numeric" value="' + esc(t.minutes || "") + '" placeholder="Add time" aria-label="Minutes"><span class="u">min</span></label>' +
     (t.minutes ? '<button type="button" class="fx" data-k="minutes" aria-label="Remove time" title="Remove time">×</button>' : "") +
+    (t.indent || i > 0 ? '<button type="button" class="f fi" data-ind="' + (t.indent ? 0 : 1) + '">' + (t.indent ? OUTD + "Make task" : IND + "Make subtask") + "</button>" : "") +
     "</div></div>" +
     '<button type="button" class="xd" aria-label="Delete task" title="Delete">×</button></li>';
 }
@@ -462,7 +468,7 @@ function newLine(c) {
 }
 const cols = $("cols");
 // Safari doesn't focus buttons: keep focus in the row so the remove × doesn't vanish mid-click
-cols.addEventListener("mousedown", e => { if (e.target.closest(".fx")) e.preventDefault(); });
+cols.addEventListener("mousedown", e => { if (e.target.closest(".fx,.fi")) e.preventDefault(); });
 cols.addEventListener("input", e => {
   const el = e.target, id = idOf(el), f = id && find(id); if (!f) return;
   if (el.classList.contains("txt")) f.t.text = el.textContent.replace(/\n/g, " ");
@@ -535,6 +541,8 @@ cols.addEventListener("click", e => {
   }
   const xd = e.target.closest(".xd");
   if (xd) { remember("Task deleted"); bury(takeBlock(idOf(xd)).map(t => t.id)); render(); save(); return; }
+  const fi = e.target.closest(".fi");
+  if (fi) { const id = idOf(fi), f = find(id); if (f && (f.i > 0 || fi.dataset.ind === "0")) { f.t.indent = +fi.dataset.ind; render(); focusLine(id); save(); } return; }
   if (e.target.closest(".fx")) { const f = find(idOf(e.target)); if (f) { delete f.t[e.target.closest(".fx").dataset.k === "minutes" ? "minutes" : "due"]; render(); save(); } return; }
   if (e.target.matches(".fd input")) { try { e.target.showPicker(); } catch {} return; }
   const body = e.target.closest(".body");
