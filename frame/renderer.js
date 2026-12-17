@@ -13,23 +13,38 @@
 (function () {
   const CSS = `
 .c-stage{position:absolute;inset:0;overflow:hidden;overflow:clip;background:#F5EFE6;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.c-tile{position:absolute;overflow:hidden;border:0;padding:0;margin:0;border-radius:14px;background:#DDD2C4;cursor:pointer;
+.c-tile{position:absolute;overflow:hidden;border-radius:14px;background:#DDD2C4;
   transition:left .9s ease,top .9s ease,width .9s ease,height .9s ease;-webkit-tap-highlight-color:transparent}
-.c-tile:focus-visible{outline:4px solid #9E2F2A;outline-offset:2px}
+.c-open{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:none;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.c-theart{position:absolute;right:10px;bottom:10px;z-index:2;height:48px;min-width:48px;padding:0 12px;border:0;border-radius:24px;
+  background:rgb(255 255 255/.82);color:#9E2F2A;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;outline:none;
+  font:700 16px/1 -apple-system,system-ui,sans-serif;box-shadow:0 2px 10px rgb(0 0 0/.18);transition:background .2s,transform .2s;-webkit-tap-highlight-color:transparent}
+.c-theart svg{width:24px;height:24px;flex:none}
+.c-theart svg path{transition:fill .2s}
+.c-theart b:empty{display:none}
+.c-theart.on{background:#fff}
+@media (hover:hover){.c-theart:hover{background:#fff;transform:scale(1.12)}.c-theart:not(.on):hover svg path{fill:rgb(158 47 42/.35)}}
+.c-theart:active{transform:scale(.94)}
+.c-theart[hidden],.c-pause[hidden]{display:none}
+.c-pause{position:absolute;z-index:6;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));height:52px;
+  padding:0 20px 0 16px;border:0;border-radius:26px;background:rgb(42 36 32/.72);color:#fff;display:flex;align-items:center;gap:9px;cursor:pointer;
+  outline:none;font:600 18px/1 -apple-system,system-ui,sans-serif;box-shadow:0 2px 12px rgb(0 0 0/.2);transition:background .2s;-webkit-tap-highlight-color:transparent}
+.c-pause svg{width:20px;height:20px}
+@media (hover:hover){.c-pause:hover{background:rgb(42 36 32/.92)}}
+@media (max-width:600px){.c-hint{top:calc(max(16px,env(safe-area-inset-top)) + 66px)}}
 .c-layer{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
 .c-layer.on{opacity:1}
 .c-layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%;
   animation:c-drift 32s linear both}
 @keyframes c-drift{from{transform:scale(1)}to{transform:scale(1.07)}}
 .c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(55%,170px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.62))}
-.c-cap{position:absolute;left:clamp(14px,2.2vmin,24px);right:clamp(14px,2.2vmin,24px);bottom:clamp(12px,2vmin,22px);color:#fff;text-align:left}
+.c-cap{position:absolute;left:clamp(14px,2.2vmin,24px);right:calc(clamp(14px,2.2vmin,24px) + 62px);bottom:clamp(12px,2vmin,22px);color:#fff;text-align:left}
 .c-text{font:400 var(--cap,22px)/1.15 "New York",ui-serif,Georgia,serif;text-shadow:0 1px 10px rgb(0 0 0/.45);
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .c-from{margin-top:4px;font:500 clamp(14px,1.7vmin,17px)/1.3 -apple-system,system-ui,sans-serif;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
 .c-new{background:#9E2F2A;color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
   padding:8px 11px;border-radius:16px}
-.c-love{margin-left:auto;background:rgb(255 255 255/.92);color:#9E2F2A;font:700 15px/1 -apple-system,system-ui,sans-serif;padding:7px 11px;border-radius:16px}
 .c-play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgb(0 0 0/.45);display:grid;place-items:center}
 .c-play svg{width:28px;height:28px;margin-left:4px}
 .c-hint{position:absolute;z-index:6;left:50%;top:max(22px,env(safe-area-inset-top));transform:translateX(-50%);background:rgb(42 36 32/.85);color:#fff;
@@ -114,6 +129,7 @@
       <div class="c-tiles"></div>
       <div class="c-empty" hidden>No photos yet<small>They'll show up here as the family adds them.</small></div>
       <div class="c-hint">Tap any photo to see it big</div>
+      <button class="c-pause" hidden aria-pressed="false"></button>
       <div class="c-focus" hidden role="dialog" aria-label="Photo">
         <img class="c-fbg" alt="" aria-hidden="true"><div class="c-fmedia"></div>
         <div class="c-fbar"><div class="c-fcap"><div class="c-text"></div><div class="c-from"></div></div>
@@ -124,11 +140,11 @@
         <button class="c-btn c-back">Back to all photos</button>
       </div></div>`;
     const stage = root.firstElementChild, $ = (s) => stage.querySelector(s);
-    const tilesEl = $(".c-tiles"), empty = $(".c-empty"), hint = $(".c-hint"), focus = $(".c-focus");
+    const tilesEl = $(".c-tiles"), empty = $(".c-empty"), hint = $(".c-hint"), focus = $(".c-focus"), pauseBtn = $(".c-pause");
     const fbg = $(".c-fbg"), fmedia = $(".c-fmedia"), fheart = $(".c-heart"), sound = $(".c-sound");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-    let list = [], opts = {}, queue = [], tiles = [], timer = 0, stopped = false, focusIdx = -1, idleTimer = 0;
+    let list = [], opts = {}, queue = [], tiles = [], timer = 0, stopped = false, focusIdx = -1, idleTimer = 0, paused = false;
     const seen = new Set(store(SEEN, []));
     const byId = (id) => list.find((p) => p.id === id);
 
@@ -158,9 +174,13 @@
       const boxes = n ? layout(stage.clientWidth, stage.clientHeight, n) : [];
       while (tiles.length > boxes.length) { const t = tiles.pop(); t.el.remove(); }
       while (tiles.length < boxes.length) {
-        const el = document.createElement("button"); el.className = "c-tile";
-        const t = { el, id: null, box: null, at: 0 };
-        el.addEventListener("click", () => { if (t.id) openFocus(t.id); });
+        const el = document.createElement("div"); el.className = "c-tile";
+        const open = document.createElement("button"); open.className = "c-open";
+        const heart = document.createElement("button"); heart.className = "c-theart"; heart.hidden = true;
+        el.append(open, heart);
+        const t = { el, open, heart, id: null, shown: null, box: null, at: 0 };
+        open.addEventListener("click", () => { if (t.shown) openFocus(t.shown); open.blur(); });
+        heart.addEventListener("click", () => { const p = byId(t.shown); if (p) toggleHeart(p); heart.blur(); });
         tilesEl.appendChild(el); tiles.push(t);
       }
       boxes.forEach((b, i) => {
@@ -170,18 +190,27 @@
         if (!t.id) fill(t, take(b.pref));
       });
       empty.hidden = list.length > 0;
+      pauseBtn.hidden = !list.length;
+    }
+    function paintHeart(t) {
+      const p = byId(t.shown);
+      t.heart.hidden = !p; if (!p) return;
+      t.heart.classList.toggle("on", !!p.hearted);
+      t.heart.innerHTML = HEART(p.hearted) + `<b>${p.hearts || ""}</b>`;
+      t.heart.setAttribute("aria-pressed", String(!!p.hearted));
+      t.heart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
     }
     function paintLayer(layer, p) {
       layer.querySelector(".c-text").textContent = p.caption || "";
       layer.querySelector(".c-text").hidden = !p.caption;
       layer.querySelector(".c-from").textContent = [p.uploader && "From " + p.uploader, when(p)].filter(Boolean).join(" · ");
       const badges = layer.querySelector(".c-badges");
-      badges.innerHTML = (seen.has(p.id) ? "" : '<span class="c-new">New</span>') + (p.hearts ? `<span class="c-love">♥ ${p.hearts}</span>` : "");
+      badges.innerHTML = seen.has(p.id) ? "" : '<span class="c-new">New</span>';
     }
     async function fill(t, p) {
       if (!p) return;
       t.id = p.id; t.at = Date.now();
-      t.el.setAttribute("aria-label", "See bigger: " + (p.caption || (p.uploader ? "photo from " + p.uploader : "photo")));
+      t.open.setAttribute("aria-label", "See bigger: " + (p.caption || (p.uploader ? "photo from " + p.uploader : "photo")));
       const layer = document.createElement("div"); layer.className = "c-layer";
       const img = new Image(); img.alt = ""; img.decoding = "async"; img.draggable = false; img.src = still(p);
       if (isTall(p)) img.style.objectPosition = "50% 30%";
@@ -195,15 +224,16 @@
         return;
       }
       if (t.id !== p.id || stopped) return;
-      t.el.appendChild(layer);
+      t.open.appendChild(layer);
+      t.shown = p.id; paintHeart(t);
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("on")));
-      const old = [...t.el.querySelectorAll(".c-layer")].filter((l) => l !== layer);
+      const old = [...t.open.querySelectorAll(".c-layer")].filter((l) => l !== layer);
       setTimeout(() => old.forEach((l) => l.remove()), 1800);
       // Counts as seen once it has been on screen for a while.
       setTimeout(() => { if (t.id === p.id && !seen.has(p.id)) { seen.add(p.id); save(SEEN, [...seen].slice(-2000)); } }, 20000);
     }
     function swap() {
-      if (focusIdx >= 0 || list.length <= tiles.length) return;
+      if (paused || focusIdx >= 0 || list.length <= tiles.length) return;
       // Oldest tile first, so every spot gets fresh photos in turn.
       const t = tiles.slice().sort((a, b) => a.at - b.at)[0];
       if (t) fill(t, take(t.box && t.box.pref));
@@ -213,6 +243,16 @@
       if (stopped) return;
       timer = setTimeout(() => { if (!reduce.matches) swap(); tick(); }, Math.max(4000, (opts.interval || 15000) * 0.4));
     }
+
+    // ---- pause: stops the tiles from changing until pressed again
+    const PAUSE_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="#fff"/></svg>';
+    function paintPause() {
+      pauseBtn.innerHTML = paused ? PLAY + "Play" : PAUSE_I + "Pause";
+      pauseBtn.setAttribute("aria-pressed", String(paused));
+      pauseBtn.setAttribute("aria-label", paused ? "Play: start changing the photos again" : "Pause: keep these photos on screen");
+    }
+    pauseBtn.addEventListener("click", () => { paused = !paused; paintPause(); pauseBtn.blur(); if (!paused) setTimeout(swap, 600); });
+    paintPause();
 
     // ---- the big view
     let fdown = null, vid = null;
@@ -224,6 +264,7 @@
     }
     function closeFocus() {
       focusIdx = -1; focus.hidden = true; clearTimeout(idleTimer);
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       if (vid) { vid.pause(); vid = null; }
       fmedia.innerHTML = "";
     }
@@ -277,15 +318,15 @@
     $(".c-next").addEventListener("click", () => step(1));
     $(".c-back").addEventListener("click", closeFocus);
     sound.addEventListener("click", toggleSound);
-    fheart.addEventListener("click", async () => {
-      const p = list[focusIdx]; if (!p) return; bump();
+    async function toggleHeart(p) {
       const on = !p.hearted; p.hearted = on; p.hearts = Math.max(0, (p.hearts || 0) + (on ? 1 : -1));
-      paintFocus(); repaintTiles();
+      if (focusIdx >= 0) paintFocus(); repaintTiles();
       try {
         const r = opts.onHeart && await opts.onHeart(p, on);
         if (r && typeof r.hearts === "number") { p.hearts = r.hearts; if (list[focusIdx] === p) paintFocus(); repaintTiles(); }
       } catch {}
-    });
+    }
+    fheart.addEventListener("click", () => { const p = list[focusIdx]; if (p) { bump(); toggleHeart(p); } });
     function onKey(e) {
       if (focusIdx < 0) return;
       if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "Escape") closeFocus();
@@ -293,7 +334,10 @@
     document.addEventListener("keydown", onKey);
 
     function repaintTiles() {
-      for (const t of tiles) for (const l of t.el.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) paintLayer(l, p); }
+      for (const t of tiles) {
+        for (const l of t.open.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) paintLayer(l, p); }
+        paintHeart(t);
+      }
     }
 
     // ---- Christmas Day: a little snow over the collage
@@ -345,9 +389,9 @@
         queue = queue.filter((id) => !gone.has(id));
         if (focused) { focusIdx = list.indexOf(focused); if (focusIdx < 0) closeFocus(); }
         const hit = tiles.filter((t) => gone.has(t.id));
-        hit.forEach((t) => { t.id = null; });
+        hit.forEach((t) => { t.id = null; t.shown = null; paintHeart(t); });
         if (hit.length || tiles.length !== Math.min(list.length, 4)) {
-          if (tiles.length !== Math.min(list.length, 4)) { tiles.forEach((t) => { t.id = null; t.el.innerHTML = ""; }); }
+          if (tiles.length !== Math.min(list.length, 4)) { tiles.forEach((t) => { t.id = null; t.shown = null; t.open.innerHTML = ""; paintHeart(t); }); }
           build();
           hit.forEach((t) => { if (!t.id && t.el.isConnected) fill(t, take(t.box && t.box.pref)); });
         }
