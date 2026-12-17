@@ -74,7 +74,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .chk{flex:none;width:20px;height:20px;margin-top:9px;border-radius:50%;border:1.5px solid var(--ring);position:relative;padding:0}
 .chk.on{background:var(--acc);border-color:var(--acc)}
 .chk.on::after{content:"";position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.body{flex:1;padding:8px 0 9px;border-bottom:1px solid var(--line);cursor:text}
+.body{flex:1;padding:8px 0 9px;border-bottom:1px solid var(--line);cursor:text;position:relative}
+/* empty "Add note / date / time" float over the next task instead of pushing the list around */
+.pop{display:none;position:absolute;z-index:6;right:0;top:calc(100% - 2px);max-width:100%;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgb(0 0 0/.12);padding:5px 8px;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.row:focus-within .pop{display:flex}
+@media (hover:hover){.list:has(.row:not(:focus-within):hover) .row:focus-within .pop{visibility:hidden;transition:visibility 0s .3s}}
+.pop .nt,.pop .fl{margin:0}
+.pop .nt[contenteditable]{flex:1 1 100%}
 .txt{outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:21px;caret-color:var(--acc)}
 .txt:empty::before{content:"New task";color:var(--sub)}
 .txt b{font-weight:650}
@@ -475,15 +481,27 @@ function rowHtml(t, i) {
     '<span class="grip" title="Drag to move" aria-hidden="true">' + GRIP + "</span>" +
     '<button type="button" class="chk' + (t.done ? " on" : "") + '" aria-label="' + (t.done ? "Mark not done" : "Complete") + '"></button>' +
     '<div class="body"><div class="txt" contenteditable="true" spellcheck="true">' + lineHtml(t) + "</div>" +
-    '<div class="nt' + (t.note ? "" : " blank") + '" tabindex="-1">' + (t.note ? linkify(t.note) : "") + "</div>" +
-    '<div class="fl' + (t.due || t.minutes ? "" : " blank") + '">' +
+    (t.note ? '<div class="nt" tabindex="-1">' + linkify(t.note) + "</div>" : "") +
+    (t.due || t.minutes ? flHtml(t, i, due) : "") +
+    (!t.note || !(t.due || t.minutes) ? '<div class="pop">' + (t.note ? "" : '<div class="nt blank" tabindex="-1"></div>') + (t.due || t.minutes ? "" : flHtml(t, i, due)) + "</div>" : "") +
+    "</div>" +
+    '<button type="button" class="xd" aria-label="Delete task" title="Delete">×</button></li>';
+}
+// a task's date / time / subtask controls; "blank" when it has neither date nor time
+function flHtml(t, i, due) {
+  return '<div class="fl' + (t.due || t.minutes ? "" : " blank") + '">' +
     '<label class="f fd' + (t.due ? "" : " blank") + (due && due.over && !t.done ? " od" : "") + '" title="Date">' + CAL + "<span>" + (due ? esc(due.label) : "Add date") + '</span><input type="date" value="' + esc(t.due || "") + '" aria-label="Date"></label>' +
     (t.due ? '<button type="button" class="fx" data-k="due" aria-label="Remove date" title="Remove date">×</button>' : "") +
     '<label class="f fm' + (t.minutes ? "" : " blank") + '" title="Time needed">' + CLOCK + '<input type="number" min="0" inputmode="numeric" value="' + esc(t.minutes || "") + '" placeholder="Add time" aria-label="Minutes"><span class="u">min</span></label>' +
     (t.minutes ? '<button type="button" class="fx" data-k="minutes" aria-label="Remove time" title="Remove time">×</button>' : "") +
     (t.indent || i > 0 ? '<button type="button" class="f fi" data-ind="' + (t.indent ? 0 : 1) + '">' + (t.indent ? OUTD + "Make task" : IND + "Make subtask") + "</button>" : "") +
-    "</div></div>" +
-    '<button type="button" class="xd" aria-label="Delete task" title="Delete">×</button></li>';
+    "</div>";
+}
+// once focus leaves a task, a note or time typed into the floating card moves into the task itself
+function settleRow(id) {
+  const f = find(id), row = f && document.querySelector('.row[data-id="' + CSS.escape(id) + '"]'); if (!row) return;
+  const inFlow = sel => !!row.querySelector(".body > " + sel);
+  if (inFlow(".nt") !== !!f.t.note || inFlow(".fl") !== !!(f.t.due || f.t.minutes)) row.outerHTML = rowHtml(f.t, f.i);
 }
 function render() {
   rendering = true;
@@ -592,7 +610,7 @@ cols.addEventListener("focusout", e => {
   setTimeout(() => {
     if (document.activeElement?.closest(".row")?.dataset.id !== id) {
       if (freshId === id) freshId = null;
-      const g = find(id); if (g && !g.t.text.trim()) { state.cols[g.c].splice(g.i, 1); render(); save(); }
+      const g = find(id); if (g && !g.t.text.trim()) { state.cols[g.c].splice(g.i, 1); render(); save(); } else settleRow(id);
     }
     applyPending();
   }, 0);
