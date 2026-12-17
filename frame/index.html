@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family Photos</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Family Photos">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Shell for the family frame: unlock, data, offline, hearts. The look of the slideshow lives in renderer.js. */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#111;color:#fff;font:17px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+#stage{position:fixed;inset:0}
+#lock{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#1a1714}
+#lock[hidden]{display:none}
+#lock form{width:min(420px,100%);display:grid;gap:16px;text-align:center}
+#lock h1{font-size:30px;margin:0}
+#lock p{margin:0;color:#cfc8bf;font-size:19px}
+#lock input{font:inherit;font-size:22px;padding:16px;border-radius:14px;border:2px solid #5a524a;background:#2a2521;color:#fff;text-align:center;width:100%}
+#lock input:focus{outline:none;border-color:#e8b04a}
+#lock button{font:inherit;font-size:22px;font-weight:600;padding:16px;border-radius:14px;border:0;background:#e8b04a;color:#1a1714;cursor:pointer}
+#lock button:disabled{opacity:.6}
+#lock .err{color:#ff8a80;min-height:1.4em;font-size:18px}
+#net{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:10px;height:10px;border-radius:50%;background:#e8b04a;opacity:0;transition:opacity .4s;pointer-events:none}
+#net.off{opacity:.8}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="net" title="Offline: showing saved photos"></div>
+<div id="lock" hidden>
+  <form id="lockForm" autocomplete="off">
+    <h1>Family Photos</h1>
+    <p id="lockMsg">Type the family word to open the photo frame.</p>
+    <input id="lockWord" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Family word">
+    <button id="lockGo" type="submit">Open</button>
+    <div class="err" id="lockErr" role="alert"></div>
+  </form>
+</div>
+<script src="common.js"></script>
+<script src="renderer.js"></script>
+<script>
+(function () {
+  const F = window.Frame, $ = (id) => document.getElementById(id);
+  const CRED = "frame-cred", LIST = "frame-photos", HEARTQ = "frame-heart-queue";
+  const POLL_MS = 3 * 60 * 1000;
+
+  // 1. A key in the link (/frame#k=...) is saved on this device, then removed from the address bar.
+  const m = location.hash.match(/[#&]k=([^&]+)/);
+  if (m) {
+    F.put(CRED, decodeURIComponent(m[1]));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  const device = F.deviceId();
+  let renderer = null, known = new Map(), polling = 0;
+
+  function lock(msg) {
+    $("lock").hidden = false;
+    if (msg) $("lockMsg").textContent = msg;
+    setTimeout(() => $("lockWord").focus(), 50);
+  }
+  $("lockForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const word = $("lockWord").value.trim(); if (!word) return;
+    $("lockGo").disabled = true; $("lockErr").textContent = "";
+    try {
+      const r = await F.rpc("frame_access", { p_cred: word });
+      if (!r || !r.ok) { $("lockErr").textContent = F.say(r && r.error); return; }
+      F.put(CRED, word); $("lock").hidden = true; $("lockWord").value = "";
+      await refresh();
+    } catch (err) { $("lockErr").textContent = F.say(err instanceof F.NetError ? "offline" : ""); }
+    finally { $("lockGo").disabled = false; }
+  });
+
+  // 2. Hand photos to the renderer, newest first.
+  const newestFirst = (a, b) => (b.created_at || "").localeCompare(a.created_at || "");
+  function apply(rawList) {
+    const photos = rawList.map(F.toPhoto).sort(newestFirst);
+    if (!renderer) {
+      renderer = window.FrameRenderer($("stage"));
+      renderer.start(photos, { onHeart, interval: 15000 });
+    } else {
+      const ids = new Set(photos.map((p) => p.id));
+      const added = photos.filter((p) => !known.has(p.id));
+      const removed = [...known.keys()].filter((id) => !ids.has(id));
+      const changed = photos.filter((p) => { const o = known.get(p.id); return o && JSON.stringify(o) !== JSON.stringify(p); });
+      if (removed.length) renderer.removePhotos(removed);
+      if (added.length) renderer.addPhotos(added);
+      if (changed.length) renderer.updatePhotos(changed);
+    }
+    known = new Map(photos.map((p) => [p.id, p]));
+    prefetch(photos);
+  }
+
+  // 3. Ask the server for the latest list; keep showing the saved list when offline.
+  async function refresh() {
+    const cred = F.get(CRED);
+    if (!cred) { lock(); return; }
+    try {
+      await flushHearts();
+      const r = await F.rpc("frame_list", { p_cred: cred, p_device: device });
+      $("net").classList.remove("off");
+      if (!r || !r.ok) {
+        if (r && r.error === "locked") return;               // try again on the next poll
+        F.put(CRED, null);
+        lock(known.size ? "This frame's link has changed. Type the family word, or open the newest email." : null);
+        return;
+      }
+      F.put(LIST, r.photos);
+      apply(r.photos);
+    } catch (e) {
+      $("net").classList.add("off");
+    }
+  }
+
+  // 4. Hearts: optimistic; queued on this device if the internet is down.
+  async function onHeart(photo, on) {
+    const cred = F.get(CRED);
+    try {
+      const r = await F.rpc("frame_heart", { p_cred: cred, p_photo: photo.id, p_device: device, p_on: on });
+      if (r && r.ok) { const k = known.get(photo.id); if (k) { k.hearts = r.hearts; k.hearted = on; } return r; }
+    } catch (e) {
+      const q = F.get(HEARTQ, {}); q[photo.id] = on; F.put(HEARTQ, q);
+    }
+  }
+  async function flushHearts() {
+    const q = F.get(HEARTQ, {}), cred = F.get(CRED);
+    for (const [id, on] of Object.entries(q)) {
+      await F.rpc("frame_heart", { p_cred: cred, p_photo: id, p_device: device, p_on: on });
+      delete q[id]; F.put(HEARTQ, q);
+    }
+  }
+
+  // 5. Warm the offline cache (the service worker keeps what passes through it): thumbs + the newest photos.
+  let warmed = new Set();
+  async function prefetch(photos) {
+    const urls = [];
+    for (const p of photos.slice(0, 80)) { if (p.kind === "photo") urls.push(p.url); else if (p.poster) urls.push(p.poster); }
+    for (const p of photos) urls.push(p.thumb);
+    for (const u of urls) {
+      if (!u || warmed.has(u)) continue;
+      warmed.add(u);
+      try { await fetch(u, { mode: "cors", credentials: "omit" }); } catch { warmed.delete(u); }
+    }
+  }
+
+  // 6. Keep the screen awake while the frame is showing (Safari 16.4+; quietly ignored elsewhere).
+  let wake = null;
+  async function stayAwake() {
+    try { if ("wakeLock" in navigator && !wake && document.visibilityState === "visible") { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch {}
+  }
+  document.addEventListener("pointerdown", stayAwake);
+
+  function poll() { clearInterval(polling); polling = setInterval(refresh, POLL_MS); }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refresh(); stayAwake(); } });
+  addEventListener("online", refresh);
+
+  // Start: saved photos first (instant, works offline), then the network.
+  const saved = F.get(LIST);
+  if (F.get(CRED) && saved && saved.length) apply(saved);
+  refresh(); poll(); stayAwake();
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
