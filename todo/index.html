@@ -77,6 +77,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .body{flex:1;padding:8px 0 9px;border-bottom:1px solid var(--line);cursor:text}
 .txt{outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:21px;caret-color:var(--acc)}
 .txt:empty::before{content:"New task";color:var(--sub)}
+.txt b{font-weight:650}
 .row.done .txt{color:var(--sub);text-decoration:line-through}
 .meta,.note{font-size:13px;color:var(--sub);margin-top:2px;overflow-wrap:anywhere}
 .meta .od{color:var(--red)}
@@ -400,6 +401,66 @@ function linkify(text) {
   }).join("");
 }
 
+// ---------- rich text: bold, italic, underline, strikethrough in task titles ----------
+// t.text stays plain (search, calendar titles, merges); t.html is an optional copy using only <b> <i> <u> <s>.
+const MARK = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", S: "s", STRIKE: "s", DEL: "s" }, ORDER = ["b", "i", "u", "s"];
+function marksOf(el) {
+  const m = [], t = MARK[el.tagName], st = el.style; if (t) m.push(t);
+  if (st) {
+    if (st.fontWeight === "bold" || Number(st.fontWeight) >= 600) m.push("b");
+    if (st.fontStyle === "italic") m.push("i");
+    const d = st.textDecorationLine || st.textDecoration || "";
+    if (d.includes("underline")) m.push("u");
+    if (d.includes("line-through")) m.push("s");
+  }
+  return m;
+}
+// canonical html for a node's contents, or "" when nothing in it is formatted
+function richOf(root) {
+  let out = "", plain = true;
+  const walk = (n, on) => {
+    if (n.nodeType === 3) {
+      const s = n.data.replace(/\n/g, " "); if (!s) return;
+      const tags = ORDER.filter(t => on.has(t)); if (tags.length) plain = false;
+      out += tags.map(t => "<" + t + ">").join("") + esc(s) + tags.reverse().map(t => "</" + t + ">").join("");
+    } else if (n.nodeType === 1 || n.nodeType === 11) {
+      const m = n.nodeType === 1 ? new Set([...on, ...marksOf(n)]) : on;
+      n.childNodes.forEach(c => walk(c, m));
+    }
+  };
+  walk(root, new Set());
+  if (plain) return "";
+  for (let prev; prev !== out;) { prev = out; out = out.replace(/<\/([bius])><\1>/g, ""); }
+  return out;
+}
+const lineOf = root => ({ text: root.textContent.replace(/\n/g, " "), html: richOf(root) });
+function setLine(t, l) { t.text = l.text; if (l.html) t.html = l.html; else delete t.html; }
+// a task's title as safe html; falls back to plain text if html is stale (edited by an older copy of the app)
+function lineHtml(t) {
+  if (!t.html) return esc(t.text);
+  const tp = document.createElement("template"); tp.innerHTML = t.html;
+  return tp.content.textContent === t.text ? richOf(tp.content) || esc(t.text) : esc(t.text);
+}
+// the text node and offset that sit at a character offset in el
+function pointAt(el, off) {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, last = null;
+  while ((n = w.nextNode())) { if (off <= n.length) return [n, off]; off -= n.length; last = n; }
+  return last ? [last, last.length] : [el, 0];
+}
+function trimSide(root, end) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), ns = []; let n;
+  while ((n = w.nextNode())) ns.push(n);
+  if (end) ns.reverse();
+  for (const x of ns) { x.data = end ? x.data.trimEnd() : x.data.trimStart(); if (x.data) break; }
+}
+// split a title at a character offset, keeping formatting on both halves
+function splitLine(el, off) {
+  const [node, o] = pointAt(el, off), a = document.createRange(), b = document.createRange();
+  a.selectNodeContents(el); a.setEnd(node, o); b.selectNodeContents(el); b.setStart(node, o);
+  const fa = a.cloneContents(), fb = b.cloneContents(); trimSide(fa, true); trimSide(fb, false);
+  return [lineOf(fa), lineOf(fb)];
+}
+
 // ---------- render ----------
 const GRIP = '<svg viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
 const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
@@ -413,7 +474,7 @@ function rowHtml(t, i) {
   return '<li class="row' + (t.done ? " done" : "") + '" data-id="' + esc(t.id) + '" style="--i:' + (t.indent ? 1 : 0) + '">' +
     '<span class="grip" title="Drag to move" aria-hidden="true">' + GRIP + "</span>" +
     '<button type="button" class="chk' + (t.done ? " on" : "") + '" aria-label="' + (t.done ? "Mark not done" : "Complete") + '"></button>' +
-    '<div class="body"><div class="txt" contenteditable="' + PE + '" spellcheck="true">' + esc(t.text) + "</div>" +
+    '<div class="body"><div class="txt" contenteditable="true" spellcheck="true">' + lineHtml(t) + "</div>" +
     '<div class="nt' + (t.note ? "" : " blank") + '" tabindex="-1">' + (t.note ? linkify(t.note) : "") + "</div>" +
     '<div class="fl' + (t.due || t.minutes ? "" : " blank") + '">' +
     '<label class="f fd' + (t.due ? "" : " blank") + (due && due.over && !t.done ? " od" : "") + '" title="Date">' + CAL + "<span>" + (due ? esc(due.label) : "Add date") + '</span><input type="date" value="' + esc(t.due || "") + '" aria-label="Date"></label>' +
@@ -452,8 +513,8 @@ function caretOf(el) {
 function focusLine(id, off) {
   const row = document.querySelector('.row[data-id="' + CSS.escape(id) + '"]'); if (!row) return;
   const el = row.querySelector(".txt"); el.focus();
-  const node = el.firstChild, len = node ? node.length : 0;
-  const r = document.createRange(); r.setStart(node || el, off == null ? len : Math.min(off, len)); r.collapse(true);
+  const [node, o] = pointAt(el, off == null ? Infinity : off);
+  const r = document.createRange(); r.setStart(node, o); r.collapse(true);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   row.scrollIntoView({ block: "nearest" });
 }
@@ -471,7 +532,7 @@ const cols = $("cols");
 cols.addEventListener("mousedown", e => { if (e.target.closest(".fx,.fi")) e.preventDefault(); });
 cols.addEventListener("input", e => {
   const el = e.target, id = idOf(el), f = id && find(id); if (!f) return;
-  if (el.classList.contains("txt")) f.t.text = el.textContent.replace(/\n/g, " ");
+  if (el.classList.contains("txt")) { if (!el.textContent && el.innerHTML) el.innerHTML = ""; setLine(f.t, lineOf(el)); }
   else if (el.classList.contains("nt")) { const v = el.textContent.trim(); if (v) f.t.note = v; else delete f.t.note; }
   else if (el.closest(".fm")) { const v = el.value; if (v && Number(v) > 0) f.t.minutes = v; else delete f.t.minutes; el.closest(".fm").classList.toggle("blank", !f.t.minutes); renderHeads(); }
   else return;
@@ -491,7 +552,8 @@ cols.addEventListener("focusin", e => {
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 });
 cols.addEventListener("paste", e => {
-  if (!e.target.closest(".txt,.nt") || PE === "plaintext-only") return;
+  // titles are rich-text editable, so pastes always come in as plain text
+  if (!e.target.closest(".txt") && !(e.target.closest(".nt") && PE !== "plaintext-only")) return;
   e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain").replace(/\s*\n\s*/g, " "));
 });
 cols.addEventListener("keydown", e => {
@@ -499,11 +561,16 @@ cols.addEventListener("keydown", e => {
   const el = e.target.closest(".txt"); if (!el || e.isComposing) return;
   const id = idOf(el), f = find(id); if (!f) return;
   const { c, i, t } = f, a = state.cols[c], off = caretOf(el), sel = getSelection(), collapsed = sel.isCollapsed;
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+    // Apple Notes keys: ⌘B bold, ⌘I italic, ⌘U underline, ⇧⌘X strikethrough
+    const k = e.key.toLowerCase(), cmd = e.shiftKey ? (k === "x" ? "strikeThrough" : "") : ({ b: "bold", i: "italic", u: "underline" })[k];
+    if (cmd) { e.preventDefault(); document.execCommand(cmd); return; }
+  }
   if (e.key === "Enter") {
     e.preventDefault();
     if (!t.text.trim()) { if (t.indent) { t.indent = 0; render(); focusLine(id, 0); save(); } else el.blur(); return; }
-    const after = t.text.slice(off); t.text = t.text.slice(0, off).trimEnd();
-    const n = { id: uid(), text: after.trimStart(), indent: t.indent || (a[i + 1] && a[i + 1].indent === 1 ? 1 : 0) };
+    const [before, after] = splitLine(el, off); setLine(t, before);
+    const n = { id: uid(), text: "", indent: t.indent || (a[i + 1] && a[i + 1].indent === 1 ? 1 : 0) }; setLine(n, after);
     if (!n.text) freshId = n.id;
     a.splice(i + 1, 0, n); render(); focusLine(n.id, 0); save();
   } else if (e.key === "Tab") {
@@ -565,8 +632,8 @@ function renderArchive() {
     const k = t.doneAt ? t.doneAt.slice(0, 10) : "";
     const label = !k ? "Earlier" : k === today ? "Today" : k === yest ? "Yesterday" : new Date(k + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     if (!groups.has(label)) groups.set(label, []);
-    groups.get(label).push('<div class="arow" data-ai="' + i + '"><button type="button" class="chk on" title="Restore to ' + esc(t.from || "todo") + '" aria-label="Restore"></button><div class="body"><div class="txt">' + esc(t.text) + "</div>" +
-      ((t.subs || []).length ? '<div class="meta">' + t.subs.map(s => esc(s.text)).join(" · ") + "</div>" : "") + (t.note ? '<div class="note">' + linkify(t.note) + "</div>" : "") +
+    groups.get(label).push('<div class="arow" data-ai="' + i + '"><button type="button" class="chk on" title="Restore to ' + esc(t.from || "todo") + '" aria-label="Restore"></button><div class="body"><div class="txt">' + lineHtml(t) + "</div>" +
+      ((t.subs || []).length ? '<div class="meta">' + t.subs.map(lineHtml).join(" · ") + "</div>" : "") + (t.note ? '<div class="note">' + linkify(t.note) + "</div>" : "") +
       '</div><button type="button" class="x" aria-label="Delete forever">×</button></div>');
   });
   $("alist").innerHTML = groups.size ? [...groups].map(([l, rows]) => "<h3>" + esc(l) + "</h3>" + rows.join("")).join("") : '<p class="empty">' + (q ? "No matches." : "Checked tasks land here.") + "</p>";
