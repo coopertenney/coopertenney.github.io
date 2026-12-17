@@ -75,12 +75,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .chk.on{background:var(--acc);border-color:var(--acc)}
 .chk.on::after{content:"";position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .body{flex:1;padding:8px 0 9px;border-bottom:1px solid var(--line);cursor:text;position:relative}
-/* empty "Add note / date / time" float over the next task instead of pushing the list around */
-.pop{display:none;position:absolute;z-index:6;right:0;top:calc(100% - 2px);max-width:100%;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgb(0 0 0/.12);padding:5px 8px;flex-wrap:wrap;align-items:center;gap:4px 10px}
-.row:focus-within .pop{display:flex}
-@media (hover:hover){.list:has(.row:not(:focus-within):hover) .row:focus-within .pop{visibility:hidden;transition:visibility 0s .3s}}
-.pop .nt,.pop .fl{margin:0}
-.pop .nt[contenteditable]{flex:1 1 100%}
+/* add note / date / time: small icons on the task's own line, so clicking a task never changes the list's layout */
+.acts{display:flex;flex:none;justify-content:flex-end;width:80px;gap:1px;margin-top:7px;opacity:0}
+.row:hover .acts,.row:focus-within .acts{opacity:1}
+.ai{position:relative;display:grid;place-items:center;width:26px;height:24px;border-radius:6px;color:var(--sub);padding:0;cursor:pointer}
+.ai:hover{color:var(--ink);background:var(--hov)}
+.ai svg{width:15px;height:15px}
+@media (hover:none){.acts{display:none;width:auto;opacity:1}.row:focus-within .acts{display:flex}.ai{width:32px;height:32px;margin-top:-3px}.ai svg{width:17px;height:17px}}
 .txt{outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:21px;caret-color:var(--acc)}
 .txt:empty::before{content:"New task";color:var(--sub)}
 .txt b{font-weight:650}
@@ -92,7 +93,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .xd:hover{color:var(--ink);background:var(--hov)}
 .row:hover .xd,.row:focus-within .xd,.xd:focus-visible{opacity:1}
 .nt{font-size:13px;color:var(--sub);margin-top:2px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
-.nt:empty::before{content:"Add note"}
+.nt:empty::before{content:"Add note";color:var(--sub)}
 .nt[contenteditable]{color:var(--ink)}
 .nt a{color:inherit;text-decoration:underline;text-decoration-color:var(--ring)}
 .fl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px}
@@ -111,8 +112,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .fx:hover{color:var(--ink)}
 .row:not(:focus-within) .blank,.row:not(:focus-within) .fx{display:none}
 @media (hover:hover){.row:hover .fx{display:inline-block}}
-.fi{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
-.row:not(:focus-within) .fi{display:none}
 @media (hover:hover) and (pointer:fine){.fi{display:none!important}}
 .seg button.drop{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--ink)}
 .row.dragging{opacity:.3}
@@ -366,7 +365,7 @@ function takeBlock(id) {
   const arr = state.cols[f.c];
   return arr.splice(f.i, blockLen(arr, f.i));
 }
-let freshId = null;
+let freshId = null, openTime = null;
 function normalize() {
   // at most one empty task per list: the one being typed in (or just created); other blanks go
   const isBlank = t => !String(t.text || "").trim() && !t.note && !t.due && !t.minutes;
@@ -472,6 +471,7 @@ const GRIP = '<svg viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="
 const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const IND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6a3 3 0 0 0 3 3h12M15 10l4 4-4 4"/></svg>';
+const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';
 const OUTD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M9 8l-4 4 4 4"/></svg>';
 const PE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
 let rendering = false;
@@ -482,26 +482,33 @@ function rowHtml(t, i) {
     '<button type="button" class="chk' + (t.done ? " on" : "") + '" aria-label="' + (t.done ? "Mark not done" : "Complete") + '"></button>' +
     '<div class="body"><div class="txt" contenteditable="true" spellcheck="true">' + lineHtml(t) + "</div>" +
     (t.note ? '<div class="nt" tabindex="-1">' + linkify(t.note) + "</div>" : "") +
-    (t.due || t.minutes ? flHtml(t, i, due) : "") +
-    (!t.note || !(t.due || t.minutes) ? '<div class="pop">' + (t.note ? "" : '<div class="nt blank" tabindex="-1"></div>') + (t.due || t.minutes ? "" : flHtml(t, i, due)) + "</div>" : "") +
-    "</div>" +
+    (t.due || t.minutes || openTime === t.id ? flHtml(t, due) : "") + "</div>" +
+    actsHtml(t, i) +
     '<button type="button" class="xd" aria-label="Delete task" title="Delete">×</button></li>';
 }
-// a task's date / time / subtask controls; "blank" when it has neither date nor time
-function flHtml(t, i, due) {
-  return '<div class="fl' + (t.due || t.minutes ? "" : " blank") + '">' +
-    '<label class="f fd' + (t.due ? "" : " blank") + (due && due.over && !t.done ? " od" : "") + '" title="Date">' + CAL + "<span>" + (due ? esc(due.label) : "Add date") + '</span><input type="date" value="' + esc(t.due || "") + '" aria-label="Date"></label>' +
-    (t.due ? '<button type="button" class="fx" data-k="due" aria-label="Remove date" title="Remove date">×</button>' : "") +
-    '<label class="f fm' + (t.minutes ? "" : " blank") + '" title="Time needed">' + CLOCK + '<input type="number" min="0" inputmode="numeric" value="' + esc(t.minutes || "") + '" placeholder="Add time" aria-label="Minutes"><span class="u">min</span></label>' +
-    (t.minutes ? '<button type="button" class="fx" data-k="minutes" aria-label="Remove time" title="Remove time">×</button>' : "") +
-    (t.indent || i > 0 ? '<button type="button" class="f fi" data-ind="' + (t.indent ? 0 : 1) + '">' + (t.indent ? OUTD + "Make task" : IND + "Make subtask") + "</button>" : "") +
+// the date / time a task actually has (plus the minutes box right after the clock icon is clicked)
+function flHtml(t, due) {
+  return '<div class="fl">' +
+    (t.due ? '<label class="f fd' + (due && due.over && !t.done ? " od" : "") + '" title="Date">' + CAL + "<span>" + esc(due ? due.label : t.due) + '</span><input type="date" value="' + esc(t.due) + '" aria-label="Date"></label>' +
+      '<button type="button" class="fx" data-k="due" aria-label="Remove date" title="Remove date">×</button>' : "") +
+    (t.minutes || openTime === t.id ? '<label class="f fm" title="Time needed">' + CLOCK + '<input type="number" min="0" inputmode="numeric" value="' + esc(t.minutes || "") + '" placeholder="Minutes" aria-label="Minutes"><span class="u">min</span></label>' +
+      (t.minutes ? '<button type="button" class="fx" data-k="minutes" aria-label="Remove time" title="Remove time">×</button>' : "") : "") +
     "</div>";
 }
-// once focus leaves a task, a note or time typed into the floating card moves into the task itself
+// icons for whatever the task doesn't have yet
+function actsHtml(t, i) {
+  return '<span class="acts">' +
+    (t.note ? "" : '<button type="button" class="ai" data-act="note" title="Add note" aria-label="Add note">' + NOTE + "</button>") +
+    (t.due ? "" : '<label class="ai fd" title="Add date">' + CAL + '<input type="date" value="" aria-label="Add date"></label>') +
+    (t.minutes ? "" : '<button type="button" class="ai" data-act="time" title="Add time" aria-label="Add time">' + CLOCK + "</button>") +
+    (t.indent || i > 0 ? '<button type="button" class="ai fi" data-ind="' + (t.indent ? 0 : 1) + '" title="' + (t.indent ? "Make task" : "Make subtask") + '" aria-label="' + (t.indent ? "Make task" : "Make subtask") + '">' + (t.indent ? OUTD : IND) + "</button>" : "") +
+    "</span>";
+}
+// once focus leaves a task, redraw it so its icons and fields match what was just added or cleared
 function settleRow(id) {
   const f = find(id), row = f && document.querySelector('.row[data-id="' + CSS.escape(id) + '"]'); if (!row) return;
-  const inFlow = sel => !!row.querySelector(".body > " + sel);
-  if (inFlow(".nt") !== !!f.t.note || inFlow(".fl") !== !!(f.t.due || f.t.minutes)) row.outerHTML = rowHtml(f.t, f.i);
+  if (openTime === id) openTime = null;
+  const fresh = rowHtml(f.t, f.i); if (row.outerHTML !== fresh) row.outerHTML = fresh;
 }
 function render() {
   rendering = true;
@@ -547,12 +554,12 @@ function newLine(c) {
 }
 const cols = $("cols");
 // Safari doesn't focus buttons: keep focus in the row so the remove × doesn't vanish mid-click
-cols.addEventListener("mousedown", e => { if (e.target.closest(".fx,.fi")) e.preventDefault(); });
+cols.addEventListener("mousedown", e => { if (e.target.closest(".fx,.fi,.ai[data-act]")) e.preventDefault(); });
 cols.addEventListener("input", e => {
   const el = e.target, id = idOf(el), f = id && find(id); if (!f) return;
   if (el.classList.contains("txt")) { if (!el.textContent && el.innerHTML) el.innerHTML = ""; setLine(f.t, lineOf(el)); }
   else if (el.classList.contains("nt")) { const v = el.textContent.trim(); if (v) f.t.note = v; else delete f.t.note; }
-  else if (el.closest(".fm")) { const v = el.value; if (v && Number(v) > 0) f.t.minutes = v; else delete f.t.minutes; el.closest(".fm").classList.toggle("blank", !f.t.minutes); renderHeads(); }
+  else if (el.closest(".fm")) { const v = el.value; if (v && Number(v) > 0) f.t.minutes = v; else delete f.t.minutes; renderHeads(); }
   else return;
   save();
 });
@@ -606,7 +613,7 @@ cols.addEventListener("focusout", e => {
   if (rendering) return;
   const id = idOf(e.target); if (!id) return;
   const nt = e.target.classList.contains("nt") ? e.target : null;
-  if (nt) { const f = find(id); nt.removeAttribute("contenteditable"); nt.innerHTML = f && f.t.note ? linkify(f.t.note) : ""; nt.classList.toggle("blank", !(f && f.t.note)); }
+  if (nt) { const f = find(id); nt.removeAttribute("contenteditable"); if (f && f.t.note) nt.innerHTML = linkify(f.t.note); else nt.remove(); }
   setTimeout(() => {
     if (document.activeElement?.closest(".row")?.dataset.id !== id) {
       if (freshId === id) freshId = null;
@@ -626,6 +633,19 @@ cols.addEventListener("click", e => {
   }
   const xd = e.target.closest(".xd");
   if (xd) { remember("Task deleted"); bury(takeBlock(idOf(xd)).map(t => t.id)); render(); save(); return; }
+  const ai = e.target.closest(".ai[data-act]");
+  if (ai) {
+    const id = idOf(ai), row = ai.closest(".row"), f = find(id); if (!f) return;
+    if (ai.dataset.act === "note") {
+      let nt = row.querySelector(".body > .nt");
+      if (!nt) { nt = document.createElement("div"); nt.className = "nt"; nt.tabIndex = -1; row.querySelector(".txt").after(nt); }
+      nt.focus();
+    } else {
+      openTime = id; rendering = true; row.outerHTML = rowHtml(f.t, f.i); rendering = false;
+      document.querySelector('.row[data-id="' + CSS.escape(id) + '"] .fm input')?.focus();
+    }
+    return;
+  }
   const fi = e.target.closest(".fi");
   if (fi) { const id = idOf(fi), f = find(id); if (f && (f.i > 0 || fi.dataset.ind === "0")) { f.t.indent = +fi.dataset.ind; render(); focusLine(id); save(); } return; }
   if (e.target.closest(".fx")) { const f = find(idOf(e.target)); if (f) { delete f.t[e.target.closest(".fx").dataset.k === "minutes" ? "minutes" : "due"]; render(); save(); } return; }
