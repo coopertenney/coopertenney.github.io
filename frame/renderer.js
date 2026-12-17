@@ -16,21 +16,18 @@
 .c-tile{position:absolute;overflow:hidden;border-radius:14px;background:#DDD2C4;
   transition:left .9s ease,top .9s ease,width .9s ease,height .9s ease;-webkit-tap-highlight-color:transparent}
 .c-open{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:none;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
-.c-theart{position:absolute;right:10px;bottom:10px;z-index:2;height:48px;min-width:48px;padding:0 12px;border:0;border-radius:24px;
-  background:rgb(255 255 255/.82);color:#9E2F2A;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;outline:none;
-  font:700 16px/1 -apple-system,system-ui,sans-serif;box-shadow:0 2px 10px rgb(0 0 0/.18);transition:background .2s,transform .2s;-webkit-tap-highlight-color:transparent}
-.c-theart svg{width:24px;height:24px;flex:none}
-.c-theart svg path{transition:fill .2s}
-.c-theart b:empty{display:none}
-.c-theart.on{background:#fff}
-@media (hover:hover){.c-theart:hover{background:#fff;transform:scale(1.12)}.c-theart:not(.on):hover svg path{fill:rgb(158 47 42/.35)}}
-.c-theart:active{transform:scale(.94)}
+.c-theart{position:absolute;right:8px;bottom:8px;z-index:2;width:52px;height:52px;padding:0;border:0;background:none;display:grid;place-items:center;
+  cursor:pointer;outline:none;transition:transform .2s;-webkit-tap-highlight-color:transparent}
+.c-theart svg{width:30px;height:30px;filter:drop-shadow(0 1px 3px rgb(0 0 0/.55))}
+.c-theart svg path{transition:fill .2s,stroke .2s}
+@media (hover:hover){.c-theart:hover{transform:scale(1.15)}.c-theart:not(.on):hover svg path{fill:rgb(255 255 255/.4)}}
+.c-theart:active{transform:scale(.9)}
 .c-theart[hidden],.c-pause[hidden]{display:none}
-.c-pause{position:absolute;z-index:6;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));height:52px;
-  padding:0 20px 0 16px;border:0;border-radius:26px;background:rgb(42 36 32/.72);color:#fff;display:flex;align-items:center;gap:9px;cursor:pointer;
-  outline:none;font:600 18px/1 -apple-system,system-ui,sans-serif;box-shadow:0 2px 12px rgb(0 0 0/.2);transition:background .2s;-webkit-tap-highlight-color:transparent}
-.c-pause svg{width:20px;height:20px}
-@media (hover:hover){.c-pause:hover{background:rgb(42 36 32/.92)}}
+.c-pause{position:absolute;z-index:6;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:40px;height:40px;
+  padding:0;border:0;border-radius:50%;background:rgb(42 36 32/.55);display:grid;place-items:center;cursor:pointer;outline:none;
+  transition:background .2s;-webkit-tap-highlight-color:transparent}
+.c-pause svg{width:16px;height:16px}
+@media (hover:hover){.c-pause:hover{background:rgb(42 36 32/.85)}}
 @media (max-width:600px){.c-hint{top:calc(max(16px,env(safe-area-inset-top)) + 66px)}}
 .c-layer{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
 .c-layer.on{opacity:1}
@@ -68,12 +65,11 @@
 .c-fcap .c-text{--cap:clamp(26px,4.4vmin,42px);-webkit-line-clamp:4}
 .c-fcap .c-from{font-size:clamp(16px,2.2vmin,21px)}
 .c-btn{pointer-events:auto;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;font:600 19px -apple-system,system-ui,sans-serif}
-.c-heart{width:80px;height:80px;flex:none;border-radius:50%;background:rgb(255 255 255/.95);display:grid;place-items:center;position:relative;
-  box-shadow:0 8px 24px rgb(0 0 0/.28)}
-.c-heart svg{width:38px;height:38px}
-.c-heart b{position:absolute;right:-4px;top:-4px;min-width:28px;height:28px;border-radius:14px;background:#9E2F2A;color:#fff;
-  font:700 15px/28px -apple-system,system-ui,sans-serif;padding:0 7px}
-.c-heart b:empty{display:none}
+.c-heart{width:72px;height:72px;flex:none;padding:0;background:none;display:grid;place-items:center;transition:transform .2s}
+.c-heart svg{width:46px;height:46px;filter:drop-shadow(0 1px 4px rgb(0 0 0/.55))}
+.c-heart svg path{transition:fill .2s,stroke .2s}
+@media (hover:hover){.c-heart:hover{transform:scale(1.12)}.c-heart:not(.on):hover svg path{fill:rgb(255 255 255/.4)}}
+.c-heart:active{transform:scale(.9)}
 .c-back{position:absolute;top:max(20px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));height:56px;padding:0 24px;
   border-radius:28px;background:rgb(255 255 255/.95);color:#2A2420}
 .c-arrow{position:absolute;top:50%;margin-top:-34px;width:68px;height:68px;border-radius:50%;background:rgb(0 0 0/.35);display:grid;place-items:center}
@@ -83,7 +79,8 @@
   border-radius:28px;background:rgb(0 0 0/.5);color:#fff}
 @media (prefers-reduced-motion: reduce){.c-layer,.c-tile,.c-hint{transition:none}.c-layer img{animation:none}.c-snow{display:none}}`;
 
-  const HEART = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.6-9.2C.9 7.9 3.2 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.4 0 5.7 3.4 4.2 6.8-2.1 4.6-9.6 9.2-9.6 9.2z" fill="${on ? "#9E2F2A" : "none"}" stroke="#9E2F2A" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  // White outline until hearted, then solid red.
+  const HEART = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.6-9.2C.9 7.9 3.2 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.4 0 5.7 3.4 4.2 6.8-2.1 4.6-9.6 9.2-9.6 9.2z" fill="${on ? "#E0393E" : "none"}" stroke="${on ? "#E0393E" : "#fff"}" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
   const CHEV = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="#fff"/></svg>';
   const SEEN = "frame-seen", HINTED = "frame-hinted";
@@ -196,7 +193,7 @@
       const p = byId(t.shown);
       t.heart.hidden = !p; if (!p) return;
       t.heart.classList.toggle("on", !!p.hearted);
-      t.heart.innerHTML = HEART(p.hearted) + `<b>${p.hearts || ""}</b>`;
+      t.heart.innerHTML = HEART(p.hearted);
       t.heart.setAttribute("aria-pressed", String(!!p.hearted));
       t.heart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
     }
@@ -247,7 +244,7 @@
     // ---- pause: stops the tiles from changing until pressed again
     const PAUSE_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="#fff"/></svg>';
     function paintPause() {
-      pauseBtn.innerHTML = paused ? PLAY + "Play" : PAUSE_I + "Pause";
+      pauseBtn.innerHTML = paused ? PLAY : PAUSE_I;
       pauseBtn.setAttribute("aria-pressed", String(paused));
       pauseBtn.setAttribute("aria-label", paused ? "Play: start changing the photos again" : "Pause: keep these photos on screen");
     }
@@ -273,7 +270,7 @@
       const p = list[focusIdx]; if (!p) return;
       $(".c-fcap .c-text").textContent = p.caption || "";
       $(".c-fcap .c-from").textContent = [p.uploader && "From " + p.uploader, when(p)].filter(Boolean).join(" · ");
-      fheart.innerHTML = HEART(p.hearted) + `<b>${p.hearts || ""}</b>`;
+      fheart.innerHTML = HEART(p.hearted); fheart.classList.toggle("on", !!p.hearted);
       fheart.setAttribute("aria-pressed", String(!!p.hearted));
       fheart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
     }
