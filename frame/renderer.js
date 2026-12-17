@@ -22,12 +22,14 @@
 .c-theart svg path{transition:fill .2s,stroke .2s}
 @media (hover:hover){.c-theart:hover{transform:scale(1.15)}.c-theart:not(.on):hover svg path{fill:rgb(255 255 255/.4)}}
 .c-theart:active{transform:scale(.9)}
-.c-theart[hidden],.c-pause[hidden]{display:none}
-.c-pause{position:absolute;z-index:6;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:40px;height:40px;
+.c-theart[hidden],.c-ctrl[hidden]{display:none}
+.c-ctrls{position:absolute;z-index:6;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:10px}
+.c-ctrl{width:40px;height:40px;
   padding:0;border:0;border-radius:50%;background:rgb(42 36 32/.55);display:grid;place-items:center;cursor:pointer;outline:none;
   transition:background .2s;-webkit-tap-highlight-color:transparent}
-.c-pause svg{width:16px;height:16px}
-@media (hover:hover){.c-pause:hover{background:rgb(42 36 32/.85)}}
+.c-ctrl svg{width:16px;height:16px}
+.c-fs svg{width:18px;height:18px}
+@media (hover:hover){.c-ctrl:hover{background:rgb(42 36 32/.85)}}
 @media (max-width:600px){.c-hint{top:calc(max(16px,env(safe-area-inset-top)) + 66px)}}
 .c-layer{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
 .c-layer.on{opacity:1}
@@ -126,7 +128,7 @@
       <div class="c-tiles"></div>
       <div class="c-empty" hidden>No photos yet<small>They'll show up here as the family adds them.</small></div>
       <div class="c-hint">Tap any photo to see it big</div>
-      <button class="c-pause" hidden aria-pressed="false"></button>
+      <div class="c-ctrls"><button class="c-ctrl c-fs" hidden></button><button class="c-ctrl c-pause" hidden aria-pressed="false"></button></div>
       <div class="c-focus" hidden role="dialog" aria-label="Photo">
         <img class="c-fbg" alt="" aria-hidden="true"><div class="c-fmedia"></div>
         <div class="c-fbar"><div class="c-fcap"><div class="c-text"></div><div class="c-from"></div></div>
@@ -250,6 +252,31 @@
     }
     pauseBtn.addEventListener("click", () => { paused = !paused; paintPause(); pauseBtn.blur(); if (!paused) setTimeout(swap, 600); });
     paintPause();
+
+    // ---- full screen (Mac and iPad Safari/Chrome; iPhones and home-screen apps don't need or support it)
+    const fsBtn = $(".c-fs"), docEl = document.documentElement;
+    const reqFS = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    const exitFS = document.exitFullscreen || document.webkitExitFullscreen;
+    const isFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const standalone = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+    const FS_IN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const FS_OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function paintFS() {
+      fsBtn.innerHTML = isFS() ? FS_OUT : FS_IN;
+      fsBtn.setAttribute("aria-label", isFS() ? "Exit full screen" : "Full screen");
+      fsBtn.title = isFS() ? "Exit full screen" : "Full screen";
+    }
+    fsBtn.hidden = !reqFS || standalone;
+    fsBtn.addEventListener("click", () => {
+      fsBtn.blur();
+      try {
+        const p = isFS() ? exitFS.call(document) : reqFS.call(docEl);
+        if (p && p.catch) p.catch(() => {});
+      } catch {}
+    });
+    document.addEventListener("fullscreenchange", paintFS);
+    document.addEventListener("webkitfullscreenchange", paintFS);
+    paintFS();
 
     // ---- the big view
     let fdown = null, vid = null;
@@ -396,6 +423,7 @@
       stop() {
         stopped = true; clearTimeout(timer); clearTimeout(idleTimer);
         document.removeEventListener("keydown", onKey); removeEventListener("resize", onResize);
+        document.removeEventListener("fullscreenchange", paintFS); document.removeEventListener("webkitfullscreenchange", paintFS);
         root.innerHTML = "";
       },
     };
