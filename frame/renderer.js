@@ -1,150 +1,362 @@
-// PLACEHOLDER slideshow for the family frame. The real (designed) slideshow replaces this file.
+// Family frame: the "living collage". Four photos fill the screen and swap one at a time; tap any photo to see it
+// big, swipe there to go through all of them, and heart it.
 //
-// Contract a renderer must keep (the shell in index.html only ever uses these):
+// Contract with the shell (index.html):
 //   const r = window.FrameRenderer(rootElement);
-//   r.start(photos, opts)     photos: newest-first array of photo objects (see Frame.toPhoto in common.js)
-//                             opts.onHeart(photo, on) -> Promise<{hearts, hearted}>  record/undo this device's heart
-//                             opts.interval  ms per photo (15000)
-//   r.addPhotos(photos)       new arrivals; show them soon
+//   r.start(photos, opts)     photos: newest-first array (Frame.toPhoto in common.js)
+//                             opts.onHeart(photo, on) -> Promise<{hearts, hearted}|undefined>
+//                             opts.interval  ms per photo (15000): a tile swaps every interval * 0.4
+//   r.addPhotos(photos)       new arrivals: they swap in within a couple of seconds, marked "New"
 //   r.updatePhotos(photos)    same ids, changed caption/hearts/hearted
-//   r.removePhotos(ids)       hidden or deleted by the admin; drop them
-//   r.stop()                  tear down (remove listeners/timers)
-// The renderer owns everything inside rootElement: layout, gestures, captions, the heart button, video sound.
-// Agreed behaviour: plays by default, 15 s per photo, swipe back/forward, a tap pauses (on a video a tap turns
-// sound on), videos start muted, captions visible, a heart button that toggles this device's heart.
+//   r.removePhotos(ids)       hidden or deleted by the admin
+//   r.stop()
 (function () {
   const CSS = `
-.r-stage{position:absolute;inset:0;overflow:hidden;background:#111;touch-action:none;user-select:none;-webkit-user-select:none}
-.r-slide{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
-.r-slide.on{opacity:1}
-.r-slide img,.r-slide video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
-.r-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:16px;
-  padding:48px max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
-  background:linear-gradient(transparent,rgb(0 0 0/.55));color:#fff;pointer-events:none}
-.r-cap{flex:1;font:500 clamp(18px,2.6vw,30px)/1.3 -apple-system,system-ui,sans-serif;text-shadow:0 1px 3px rgb(0 0 0/.6)}
-.r-cap small{display:block;font-size:.65em;opacity:.85;margin-top:4px}
-.r-heart{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:0;background:rgb(0 0 0/.35);color:#fff;
-  display:grid;place-items:center;cursor:pointer;flex:none;position:relative}
-.r-heart svg{width:38px;height:38px}
-.r-heart.on{color:#ff4d5e}
-.r-heart b{position:absolute;right:-4px;top:-4px;min-width:26px;height:26px;border-radius:13px;background:#fff;color:#111;
-  font:700 14px/26px system-ui;padding:0 6px}
-.r-heart b:empty{display:none}
-.r-pill{position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgb(0 0 0/.5);
-  color:#fff;font:600 17px system-ui;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none}
-.r-pill.show{opacity:1}
-.r-empty[hidden],.r-heart[hidden]{display:none}
-.r-empty{position:absolute;inset:0;display:grid;place-items:center;color:#ddd;font:500 22px/1.4 system-ui;text-align:center;padding:24px}`;
-  const HEART = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.6 2.3 4.5 6.2 4.5c2.3 0 3.8 1.3 4.8 2.8 1-1.5 2.5-2.8 4.8-2.8 3.9 0 5.8 4.1 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg>';
-  const HEART_O = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.3-9.3-8.6C1.2 8.4 3 5 6.3 5c2.2 0 3.6 1.3 4.6 2.8h2.2C14.1 6.3 15.5 5 17.7 5 21 5 22.8 8.4 21.3 11.4 19 15.7 12 20 12 20z"/></svg>';
+.c-stage{position:absolute;inset:0;overflow:hidden;overflow:clip;background:#F5EFE6;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.c-tile{position:absolute;overflow:hidden;border:0;padding:0;margin:0;border-radius:14px;background:#DDD2C4;cursor:pointer;
+  transition:left .9s ease,top .9s ease,width .9s ease,height .9s ease;-webkit-tap-highlight-color:transparent}
+.c-tile:focus-visible{outline:4px solid #9E2F2A;outline-offset:2px}
+.c-layer{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
+.c-layer.on{opacity:1}
+.c-layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%;
+  animation:c-drift 32s linear both}
+@keyframes c-drift{from{transform:scale(1)}to{transform:scale(1.07)}}
+.c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(55%,170px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.62))}
+.c-cap{position:absolute;left:clamp(14px,2.2vmin,24px);right:clamp(14px,2.2vmin,24px);bottom:clamp(12px,2vmin,22px);color:#fff;text-align:left}
+.c-text{font:400 var(--cap,22px)/1.15 "New York",ui-serif,Georgia,serif;text-shadow:0 1px 10px rgb(0 0 0/.45);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.c-from{margin-top:4px;font:500 clamp(14px,1.7vmin,17px)/1.3 -apple-system,system-ui,sans-serif;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.c-new{background:#9E2F2A;color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
+  padding:8px 11px;border-radius:16px}
+.c-love{margin-left:auto;background:rgb(255 255 255/.92);color:#9E2F2A;font:700 15px/1 -apple-system,system-ui,sans-serif;padding:7px 11px;border-radius:16px}
+.c-play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgb(0 0 0/.45);display:grid;place-items:center}
+.c-play svg{width:28px;height:28px;margin-left:4px}
+.c-hint{position:absolute;z-index:6;left:50%;top:max(22px,env(safe-area-inset-top));transform:translateX(-50%);background:rgb(42 36 32/.85);color:#fff;
+  font:500 18px/1 -apple-system,system-ui,sans-serif;padding:14px 22px;border-radius:26px;pointer-events:none;opacity:0;transition:opacity .6s;white-space:nowrap}
+.c-hint.show{opacity:1}
+.c-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:32px;color:#3D342D;
+  font:400 clamp(24px,4vmin,34px)/1.3 "New York",ui-serif,Georgia,serif}
+.c-empty small{display:block;margin-top:10px;font:400 clamp(17px,2.4vmin,21px)/1.4 -apple-system,system-ui,sans-serif;color:#6B5F55}
+.c-text[hidden],.c-empty[hidden],.c-focus[hidden],.c-sound[hidden],.c-arrow[hidden]{display:none}
+.c-snow{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.c-snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgb(0 0 0/.15);animation:c-fall linear infinite}
+@keyframes c-fall{to{transform:translate3d(var(--dx),105vh,0)}}
+.c-focus{position:absolute;inset:0;z-index:20;background:#1d1a17;overflow:hidden;overflow:clip;touch-action:none}
+.c-fbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.15);filter:blur(40px) brightness(.72) saturate(1.1)}
+.c-fmedia{position:absolute;inset:0}
+.c-fmedia img,.c-fmedia video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.c-fbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:20px;pointer-events:none;
+  padding:90px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));
+  background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.6));color:#fff}
+.c-fcap{flex:1;min-width:0}
+.c-fcap .c-text{--cap:clamp(26px,4.4vmin,42px);-webkit-line-clamp:4}
+.c-fcap .c-from{font-size:clamp(16px,2.2vmin,21px)}
+.c-btn{pointer-events:auto;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;font:600 19px -apple-system,system-ui,sans-serif}
+.c-heart{width:80px;height:80px;flex:none;border-radius:50%;background:rgb(255 255 255/.95);display:grid;place-items:center;position:relative;
+  box-shadow:0 8px 24px rgb(0 0 0/.28)}
+.c-heart svg{width:38px;height:38px}
+.c-heart b{position:absolute;right:-4px;top:-4px;min-width:28px;height:28px;border-radius:14px;background:#9E2F2A;color:#fff;
+  font:700 15px/28px -apple-system,system-ui,sans-serif;padding:0 7px}
+.c-heart b:empty{display:none}
+.c-back{position:absolute;top:max(20px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));height:56px;padding:0 24px;
+  border-radius:28px;background:rgb(255 255 255/.95);color:#2A2420}
+.c-arrow{position:absolute;top:50%;margin-top:-34px;width:68px;height:68px;border-radius:50%;background:rgb(0 0 0/.35);display:grid;place-items:center}
+.c-arrow svg{width:30px;height:30px}
+.c-prev{left:max(18px,env(safe-area-inset-left))}.c-next{right:max(18px,env(safe-area-inset-right))}
+.c-sound{position:absolute;top:max(20px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));height:56px;padding:0 22px;
+  border-radius:28px;background:rgb(0 0 0/.5);color:#fff}
+@media (prefers-reduced-motion: reduce){.c-layer,.c-tile,.c-hint{transition:none}.c-layer img{animation:none}.c-snow{display:none}}`;
+
+  const HEART = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.6-9.2C.9 7.9 3.2 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.4 0 5.7 3.4 4.2 6.8-2.1 4.6-9.6 9.2-9.6 9.2z" fill="${on ? "#9E2F2A" : "none"}" stroke="#9E2F2A" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  const CHEV = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="#fff"/></svg>';
+  const SEEN = "frame-seen", HINTED = "frame-hinted";
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  const isTall = (p) => p.width && p.height ? p.height > p.width * 1.05 : false;
+  const isWide = (p) => p.width && p.height ? p.width > p.height * 1.05 : false;
+  const fits = (p, pref) => pref === "v" ? isTall(p) : pref === "h" ? isWide(p) : true;
+  const still = (p) => p.kind === "video" ? (p.poster || p.thumb) : p.url;
+  function when(p) {
+    const d = new Date(p.created_at || Date.now());
+    return isNaN(d) ? "" : MONTHS[d.getMonth()] + " " + d.getDate();
+  }
+  function store(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+  // Tile boxes for the current screen. Each slot says which shape of photo suits it best.
+  function layout(W, H, n) {
+    const g = Math.round(Math.max(8, Math.min(14, Math.min(W, H) * 0.014)));
+    const box = (x, y, w, h, pref, big) => ({ x, y, w, h, pref, big });
+    if (n <= 1) return [box(0, 0, W, H, "", true)];
+    if (W / H >= 1.15) {                       // iPad / Mac / phone sideways
+      const h = H - 2 * g, A = Math.round(Math.min(h * 0.75, (W - 3 * g) * 0.56)), rx = 2 * g + A, rw = W - 3 * g - A;
+      if (n === 2) { const w = (W - 3 * g) / 2; return [box(g, g, w, h, "v", true), box(2 * g + w, g, w, h, "v", true)]; }
+      const th = (h - g) / 2;
+      if (n === 3) return [box(g, g, A, h, "v", true), box(rx, g, rw, th, "h"), box(rx, 2 * g + th, rw, th, "h")];
+      const sw = (rw - g) / 2;
+      return [box(g, g, A, h, "v", true), box(rx, g, rw, th, "h"), box(rx, 2 * g + th, sw, th, "v"), box(rx + sw + g, 2 * g + th, sw, th, "v")];
+    }
+    const w = W - 2 * g;                       // phone / iPad upright
+    if (n === 2) { const h = (H - 3 * g) / 2; return [box(g, g, w, h, "h", true), box(g, 2 * g + h, w, h, "h", true)]; }
+    const topH = Math.round((H - 3 * g) * 0.4), by = 2 * g + topH, bh = H - by - g;
+    if (n === 3) { const bw = (w - g) / 2; return [box(g, g, w, topH, "h", true), box(g, by, bw, bh, "v"), box(2 * g + bw, by, bw, bh, "v")]; }
+    const bw = Math.round((w - g) * 0.6), sw = w - g - bw, sh = (bh - g) / 2;
+    return [box(g, g, w, topH, "h", true), box(g, by, bw, bh, "v", true), box(2 * g + bw, by, sw, sh, "v"), box(2 * g + bw, by + sh + g, sw, sh, "v")];
+  }
 
   window.FrameRenderer = function (root) {
-    if (!document.getElementById("r-css")) {
-      const s = document.createElement("style"); s.id = "r-css"; s.textContent = CSS; document.head.appendChild(s);
+    if (!document.getElementById("c-css")) {
+      const s = document.createElement("style"); s.id = "c-css"; s.textContent = CSS; document.head.appendChild(s);
     }
-    root.innerHTML = `<div class="r-stage"><div class="r-slide"></div><div class="r-slide"></div>
-      <div class="r-bar"><div class="r-cap"></div><button class="r-heart" aria-label="Heart this photo"><b></b></button></div>
-      <div class="r-pill"></div><div class="r-empty" hidden>No photos yet.<br>They'll appear here as the family adds them.</div></div>`;
-    const stage = root.firstElementChild;
-    const slides = [...stage.querySelectorAll(".r-slide")];
-    const cap = stage.querySelector(".r-cap"), heart = stage.querySelector(".r-heart"), pill = stage.querySelector(".r-pill");
-    const empty = stage.querySelector(".r-empty");
-    let list = [], idx = 0, front = 0, timer = 0, paused = false, opts = {}, pillTimer = 0, fails = 0, stopped = false;
+    root.innerHTML = `<div class="c-stage" role="region" aria-label="Family photos">
+      <div class="c-tiles"></div>
+      <div class="c-empty" hidden>No photos yet<small>They'll show up here as the family adds them.</small></div>
+      <div class="c-hint">Tap any photo to see it big</div>
+      <div class="c-focus" hidden role="dialog" aria-label="Photo">
+        <img class="c-fbg" alt="" aria-hidden="true"><div class="c-fmedia"></div>
+        <div class="c-fbar"><div class="c-fcap"><div class="c-text"></div><div class="c-from"></div></div>
+          <button class="c-btn c-heart" aria-label="Heart this photo"></button></div>
+        <button class="c-btn c-arrow c-prev" aria-label="Previous photo">${CHEV("M15 5l-7 7 7 7")}</button>
+        <button class="c-btn c-arrow c-next" aria-label="Next photo">${CHEV("M9 5l7 7-7 7")}</button>
+        <button class="c-btn c-sound" hidden>Tap for sound</button>
+        <button class="c-btn c-back">Back to all photos</button>
+      </div></div>`;
+    const stage = root.firstElementChild, $ = (s) => stage.querySelector(s);
+    const tilesEl = $(".c-tiles"), empty = $(".c-empty"), hint = $(".c-hint"), focus = $(".c-focus");
+    const fbg = $(".c-fbg"), fmedia = $(".c-fmedia"), fheart = $(".c-heart"), sound = $(".c-sound");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-    const cur = () => list[idx];
-    function flash(text, keep) {
-      pill.textContent = text; pill.classList.add("show"); clearTimeout(pillTimer);
-      if (!keep) pillTimer = setTimeout(() => pill.classList.remove("show"), 1600);
-    }
-    function paintBar() {
-      const p = cur();
-      if (!p) { cap.textContent = ""; heart.hidden = true; return; }
-      heart.hidden = false;
-      cap.innerHTML = "";
-      if (p.caption) cap.append(p.caption);
-      if (p.uploader) { const s = document.createElement("small"); s.textContent = "from " + p.uploader; cap.append(s); }
-      heart.classList.toggle("on", p.hearted);
-      heart.innerHTML = (p.hearted ? HEART : HEART_O) + `<b>${p.hearts || ""}</b>`;
-    }
-    function schedule(ms) { clearTimeout(timer); if (!paused && !stopped) timer = setTimeout(() => go(1), ms); }
+    let list = [], opts = {}, queue = [], tiles = [], timer = 0, stopped = false, focusIdx = -1, idleTimer = 0;
+    const seen = new Set(store(SEEN, []));
+    const byId = (id) => list.find((p) => p.id === id);
 
-    function show(i) {
-      if (!list.length) { empty.hidden = false; slides.forEach((s) => { s.classList.remove("on"); s.innerHTML = ""; }); paintBar(); return; }
-      empty.hidden = true;
-      idx = (i + list.length) % list.length;
-      const p = cur(), back = slides[1 - front];
-      back.innerHTML = ""; back.style.background = p.color || "#111";
-      let el;
-      if (p.kind === "video") {
-        el = document.createElement("video");
-        Object.assign(el, { muted: true, playsInline: true, autoplay: true, preload: "auto", poster: p.poster || p.thumb });
-        el.setAttribute("playsinline", ""); el.setAttribute("muted", "");
-        el.src = p.url;
-        el.onended = () => go(1);
-        el.onplaying = () => { fails = 0; schedule(Math.max(opts.interval, Math.min(((p.duration || 30) + 1) * 1000, 90000))); };
-      } else {
-        el = new Image(); el.decoding = "async"; el.alt = p.caption || ""; el.src = p.url;
-        el.onload = () => { fails = 0; };
+    // ---- what to show next: newest first, then a shuffle of everything, never a photo already on screen
+    function refill() {
+      const a = list.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      queue = a.map((p) => p.id);
+    }
+    function onScreen() { return new Set(tiles.map((t) => t.id).filter(Boolean)); }
+    function take(pref) {
+      const shown = onScreen();
+      for (let pass = 0; pass < 2; pass++) {
+        if (!queue.length) refill();
+        const look = queue.slice(0, 8);
+        let id = look.find((x) => !shown.has(x) && byId(x) && fits(byId(x), pref));
+        if (!id) id = queue.find((x) => !shown.has(x) && byId(x));
+        if (id) { queue.splice(queue.indexOf(id), 1); return byId(id); }
+        queue = [];
       }
-      el.onerror = () => { if (cur() === p && ++fails < list.length) go(1); };
-      back.appendChild(el);
-      requestAnimationFrame(() => { back.classList.add("on"); slides[front].classList.remove("on"); front = 1 - front;
-        const old = slides[1 - front]; setTimeout(() => { if (!old.classList.contains("on")) { old.querySelectorAll("video").forEach((v) => v.pause()); } }, 1300); });
-      paintBar();
-      schedule(opts.interval);
-      const next = list[(idx + 1) % list.length];
-      if (next && next.kind === "photo") { const pre = new Image(); pre.src = next.url; }
+      return null;
     }
-    function go(step) { show(idx + step); }
 
-    // Gestures: horizontal swipe = previous/next; tap = pause (photo) or sound on/off (video).
-    let down = null;
-    stage.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
-    stage.addEventListener("pointerup", (e) => {
-      if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; const d = down; down = null;
-      if (e.target.closest(".r-heart")) return;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); return; }
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - d.t < 600) tap();
-    });
-    stage.addEventListener("pointercancel", () => { down = null; });
-    function tap() {
-      const v = slides[front].querySelector("video");
-      if (v && cur()?.kind === "video") { v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); flash(v.muted ? "Sound off" : "Sound on"); return; }
-      paused = !paused;
-      if (paused) { clearTimeout(timer); flash("Paused · tap to play", true); }
-      else { pill.classList.remove("show"); flash("Playing"); schedule(4000); }
+    // ---- tiles
+    function build() {
+      const n = Math.min(list.length, 4);
+      const boxes = n ? layout(stage.clientWidth, stage.clientHeight, n) : [];
+      while (tiles.length > boxes.length) { const t = tiles.pop(); t.el.remove(); }
+      while (tiles.length < boxes.length) {
+        const el = document.createElement("button"); el.className = "c-tile";
+        const t = { el, id: null, box: null, at: 0 };
+        el.addEventListener("click", () => { if (t.id) openFocus(t.id); });
+        tilesEl.appendChild(el); tiles.push(t);
+      }
+      boxes.forEach((b, i) => {
+        const t = tiles[i]; t.box = b;
+        Object.assign(t.el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+        t.el.style.setProperty("--cap", (b.big ? Math.max(22, Math.min(32, b.w / 18)) : Math.max(17, Math.min(22, b.w / 14))) + "px");
+        if (!t.id) fill(t, take(b.pref));
+      });
+      empty.hidden = list.length > 0;
     }
-    function onKey(e) { if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else if (e.key === " ") tap(); }
+    function paintLayer(layer, p) {
+      layer.querySelector(".c-text").textContent = p.caption || "";
+      layer.querySelector(".c-text").hidden = !p.caption;
+      layer.querySelector(".c-from").textContent = [p.uploader && "From " + p.uploader, when(p)].filter(Boolean).join(" · ");
+      const badges = layer.querySelector(".c-badges");
+      badges.innerHTML = (seen.has(p.id) ? "" : '<span class="c-new">New</span>') + (p.hearts ? `<span class="c-love">♥ ${p.hearts}</span>` : "");
+    }
+    async function fill(t, p) {
+      if (!p) return;
+      t.id = p.id; t.at = Date.now();
+      t.el.setAttribute("aria-label", "See bigger: " + (p.caption || (p.uploader ? "photo from " + p.uploader : "photo")));
+      const layer = document.createElement("div"); layer.className = "c-layer";
+      const img = new Image(); img.alt = ""; img.decoding = "async"; img.draggable = false; img.src = still(p);
+      if (isTall(p)) img.style.objectPosition = "50% 30%";
+      layer.append(img);
+      layer.insertAdjacentHTML("beforeend", (p.kind === "video" ? `<div class="c-play">${PLAY}</div>` : "") +
+        '<div class="c-scrim"></div><div class="c-cap"><div class="c-text"></div><div class="c-from"></div></div><div class="c-badges"></div>');
+      layer.dataset.id = p.id;
+      paintLayer(layer, p);
+      try { await img.decode(); } catch {
+        if (t.id === p.id && !stopped) { t.id = null; setTimeout(() => fill(t, take(t.box && t.box.pref)), 1500); }
+        return;
+      }
+      if (t.id !== p.id || stopped) return;
+      t.el.appendChild(layer);
+      requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("on")));
+      const old = [...t.el.querySelectorAll(".c-layer")].filter((l) => l !== layer);
+      setTimeout(() => old.forEach((l) => l.remove()), 1800);
+      // Counts as seen once it has been on screen for a while.
+      setTimeout(() => { if (t.id === p.id && !seen.has(p.id)) { seen.add(p.id); save(SEEN, [...seen].slice(-2000)); } }, 20000);
+    }
+    function swap() {
+      if (focusIdx >= 0 || list.length <= tiles.length) return;
+      // Oldest tile first, so every spot gets fresh photos in turn.
+      const t = tiles.slice().sort((a, b) => a.at - b.at)[0];
+      if (t) fill(t, take(t.box && t.box.pref));
+    }
+    function tick() {
+      clearTimeout(timer);
+      if (stopped) return;
+      timer = setTimeout(() => { if (!reduce.matches) swap(); tick(); }, Math.max(4000, (opts.interval || 15000) * 0.4));
+    }
+
+    // ---- the big view
+    let fdown = null, vid = null;
+    function openFocus(id) {
+      focusIdx = list.findIndex((p) => p.id === id);
+      if (focusIdx < 0) return;
+      focus.hidden = false; showFocus(); bump();
+      hint.classList.remove("show"); save(HINTED, true);
+    }
+    function closeFocus() {
+      focusIdx = -1; focus.hidden = true; clearTimeout(idleTimer);
+      if (vid) { vid.pause(); vid = null; }
+      fmedia.innerHTML = "";
+    }
+    function bump() { clearTimeout(idleTimer); idleTimer = setTimeout(closeFocus, 120000); }
+    function paintFocus() {
+      const p = list[focusIdx]; if (!p) return;
+      $(".c-fcap .c-text").textContent = p.caption || "";
+      $(".c-fcap .c-from").textContent = [p.uploader && "From " + p.uploader, when(p)].filter(Boolean).join(" · ");
+      fheart.innerHTML = HEART(p.hearted) + `<b>${p.hearts || ""}</b>`;
+      fheart.setAttribute("aria-pressed", String(!!p.hearted));
+      fheart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
+    }
+    function showFocus() {
+      const p = list[focusIdx]; if (!p) { closeFocus(); return; }
+      if (vid) { vid.pause(); vid = null; }
+      fmedia.innerHTML = "";
+      fbg.src = still(p);
+      if (p.kind === "video") {
+        vid = document.createElement("video");
+        Object.assign(vid, { muted: true, playsInline: true, autoplay: true, loop: true, preload: "auto", poster: p.poster || p.thumb || "" });
+        vid.setAttribute("playsinline", ""); vid.setAttribute("muted", "");
+        vid.src = p.url; fmedia.append(vid);
+        vid.play().catch(() => {});
+        sound.hidden = false; sound.textContent = "Tap for sound";
+      } else {
+        const img = new Image(); img.alt = p.caption || "Family photo"; img.src = p.url; img.draggable = false; fmedia.append(img);
+        sound.hidden = true;
+      }
+      const many = list.length > 1;
+      $(".c-prev").hidden = !many; $(".c-next").hidden = !many;
+      paintFocus();
+      const nx = list[(focusIdx + 1) % list.length];
+      if (nx) { const pre = new Image(); pre.src = still(nx); }
+    }
+    function step(d) { if (focusIdx < 0 || !list.length) return; focusIdx = (focusIdx + d + list.length) % list.length; showFocus(); bump(); }
+    function toggleSound() {
+      if (!vid) return;
+      vid.muted = !vid.muted; if (!vid.muted) vid.play().catch(() => {});
+      sound.textContent = vid.muted ? "Tap for sound" : "Sound on · tap to mute";
+    }
+    focus.addEventListener("pointerdown", (e) => { fdown = { x: e.clientX, y: e.clientY }; bump(); });
+    focus.addEventListener("pointerup", (e) => {
+      if (!fdown || e.target.closest(".c-btn")) { fdown = null; return; }
+      const dx = e.clientX - fdown.x, dy = e.clientY - fdown.y; fdown = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+      else if (Math.abs(dy) > 80 && dy > 0) closeFocus();             // swipe down = back to all photos
+      else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) toggleSound();
+    });
+    focus.addEventListener("pointercancel", () => { fdown = null; });
+    $(".c-prev").addEventListener("click", () => step(-1));
+    $(".c-next").addEventListener("click", () => step(1));
+    $(".c-back").addEventListener("click", closeFocus);
+    sound.addEventListener("click", toggleSound);
+    fheart.addEventListener("click", async () => {
+      const p = list[focusIdx]; if (!p) return; bump();
+      const on = !p.hearted; p.hearted = on; p.hearts = Math.max(0, (p.hearts || 0) + (on ? 1 : -1));
+      paintFocus(); repaintTiles();
+      try {
+        const r = opts.onHeart && await opts.onHeart(p, on);
+        if (r && typeof r.hearts === "number") { p.hearts = r.hearts; if (list[focusIdx] === p) paintFocus(); repaintTiles(); }
+      } catch {}
+    });
+    function onKey(e) {
+      if (focusIdx < 0) return;
+      if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "Escape") closeFocus();
+    }
     document.addEventListener("keydown", onKey);
 
-    heart.addEventListener("click", async () => {
-      const p = cur(); if (!p || !opts.onHeart) return;
-      const on = !p.hearted; p.hearted = on; p.hearts = Math.max(0, (p.hearts || 0) + (on ? 1 : -1)); paintBar();
-      if (on) flash("♥");
-      try { const r = await opts.onHeart(p, on); if (r && typeof r.hearts === "number") { p.hearts = r.hearts; if (cur() === p) paintBar(); } } catch {}
-    });
+    function repaintTiles() {
+      for (const t of tiles) for (const l of t.el.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) paintLayer(l, p); }
+    }
+
+    // ---- Christmas Day: a little snow over the collage
+    function snow() {
+      const d = new Date();
+      if (d.getMonth() !== 11 || d.getDate() !== 25 || reduce.matches) return;
+      const s = document.createElement("div"); s.className = "c-snow"; s.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 40; i++) {
+        const f = document.createElement("i"), size = 3 + Math.random() * 6, dur = 9 + Math.random() * 10;
+        f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;opacity:${0.5 + Math.random() * 0.45};` +
+          `--dx:${Math.round(Math.random() * 60 - 30)}px;animation-duration:${dur}s;animation-delay:-${Math.random() * dur}s`;
+        s.append(f);
+      }
+      stage.append(s);
+    }
+
+    let rz = 0;
+    function onResize() { clearTimeout(rz); rz = setTimeout(build, 150); }
+    addEventListener("resize", onResize);
 
     return {
-      start(photos, o) { opts = Object.assign({ interval: 15000 }, o || {}); list = photos.slice(); stopped = false; show(0); },
+      start(photos, o) {
+        opts = Object.assign({ interval: 15000 }, o || {});
+        list = photos.slice(); stopped = false;
+        queue = list.map((p) => p.id);                                   // newest first on the first pass
+        build(); tick(); snow();
+        if (list.length && !store(HINTED, false)) {
+          setTimeout(() => hint.classList.add("show"), 2500);
+          setTimeout(() => hint.classList.remove("show"), 12000);
+        }
+      },
       addPhotos(photos) {
-        const fresh = photos.filter((p) => !list.some((q) => q.id === p.id));
+        const fresh = photos.filter((p) => !byId(p.id));
         if (!fresh.length) return;
-        const wasEmpty = !list.length;
-        list.splice(wasEmpty ? 0 : idx + 1, 0, ...fresh);
-        if (wasEmpty) show(0);
+        const before = Math.min(list.length, 4);
+        list = fresh.concat(list);
+        queue = fresh.map((p) => p.id).concat(queue.filter((id) => !fresh.some((p) => p.id === id)));
+        if (Math.min(list.length, 4) !== before) build();
+        else setTimeout(swap, 1500);
+        if (focusIdx >= 0) focusIdx += fresh.length;
       },
       updatePhotos(photos) {
-        for (const p of photos) { const i = list.findIndex((q) => q.id === p.id); if (i >= 0) list[i] = Object.assign(list[i], p); }
-        paintBar();
+        for (const p of photos) { const q = byId(p.id); if (q) Object.assign(q, p); }
+        repaintTiles(); if (focusIdx >= 0) paintFocus();
       },
       removePhotos(ids) {
-        const gone = new Set(ids), showing = cur();
+        const gone = new Set(ids), focused = list[focusIdx];
         list = list.filter((p) => !gone.has(p.id));
-        if (showing && gone.has(showing.id)) show(Math.min(idx, list.length - 1));
-        else idx = Math.max(0, list.indexOf(showing));
-        if (!list.length) show(0);
+        queue = queue.filter((id) => !gone.has(id));
+        if (focused) { focusIdx = list.indexOf(focused); if (focusIdx < 0) closeFocus(); }
+        const hit = tiles.filter((t) => gone.has(t.id));
+        hit.forEach((t) => { t.id = null; });
+        if (hit.length || tiles.length !== Math.min(list.length, 4)) {
+          if (tiles.length !== Math.min(list.length, 4)) { tiles.forEach((t) => { t.id = null; t.el.innerHTML = ""; }); }
+          build();
+          hit.forEach((t) => { if (!t.id && t.el.isConnected) fill(t, take(t.box && t.box.pref)); });
+        }
       },
-      stop() { stopped = true; clearTimeout(timer); document.removeEventListener("keydown", onKey); root.innerHTML = ""; },
+      stop() {
+        stopped = true; clearTimeout(timer); clearTimeout(idleTimer);
+        document.removeEventListener("keydown", onKey); removeEventListener("resize", onResize);
+        root.innerHTML = "";
+      },
     };
   };
 })();

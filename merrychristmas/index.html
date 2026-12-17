@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Merry Christmas</title>
-<script>location.replace("/frame/" + location.hash);</script>
-<meta http-equiv="refresh" content="0; url=/frame/">
+<script>
+// The family asked for this address to open the frame with nothing to type: it carries the watch-only
+// word (frame_secrets.view_word). Change or clear that word in /frame/admin to close this door.
+location.replace("/frame/" + (/[#&]k=/.test(location.hash) ? location.hash : "#k=merrychristmas"));
+</script>
+<meta http-equiv="refresh" content="0; url=/frame/#k=merrychristmas">
 </head>
 <body style="font:20px -apple-system,system-ui,sans-serif;text-align:center;padding:40px">
-<a href="/frame/">Open the family photos</a>
+<a href="/frame/#k=merrychristmas">Open the family photos</a>
 </body>
 </html>
