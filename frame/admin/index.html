@@ -382,19 +382,14 @@ ${link}
 Add a caption if you like. Every time something new arrives, they get a little note.`;
   async function invitePicture() {
     const img = new Image(); img.src = "../email/polaroids.png"; await img.decode();
-    const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const W = 1080, H = 1010, c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
     g.fillStyle = "#faf7f2"; g.fillRect(0, 0, W, H);
     g.drawImage(img, 0, 40, W, W * img.height / img.width);
     g.fillStyle = "#3b2d26"; g.textAlign = "center";
-    g.font = "italic 92px Georgia, serif"; g.fillText("You're invited!", W / 2, 720);
+    g.font = "italic 92px Georgia, serif"; g.fillText("You're invited!", W / 2, 740);
     g.font = "54px Georgia, serif";
-    g.fillText("Help fill Moose and Dude's", W / 2, 830); g.fillText("photo frame ❤️", W / 2, 900);
-    g.fillStyle = "#6b5a4e"; g.font = "40px -apple-system, Helvetica, Arial, sans-serif";
-    g.fillText("Tap the link to add photos from your phone.", W / 2, 1020);
-    g.fillText("No app, no account. Just love.", W / 2, 1080);
-    g.fillStyle = "#b3261e"; g.font = "600 38px -apple-system, Helvetica, Arial, sans-serif";
-    g.fillText("coopertenney.org/frame/upload", W / 2, 1230);
+    g.fillText("Help fill Moose and Dude's", W / 2, 850); g.fillText("photo frame", W / 2, 920);
     return c.toDataURL("image/png");
   }
   let invLinkVal = "";
