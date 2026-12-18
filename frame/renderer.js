@@ -48,6 +48,9 @@
 /* Captions off: photos only (the big view still shows them) */
 .c-stage.nocap .c-tiles .c-cap,.c-stage.nocap .c-tiles .c-scrim{display:none}
 /* One at a time: each photo shown whole, like a print on the mat */
+.c-stage{--wash:#F5EFE6}
+.c-stage.single{background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--wash) 38%,#F5EFE6) 0%,color-mix(in srgb,var(--wash) 62%,#3a2a20) 100%);transition:background 1.6s ease}
+@supports not (background:color-mix(in srgb,red 50%,blue)){.c-stage.single{background:#E9E0D3}}
 .c-stage.single .c-tile{background:none;border-radius:0;overflow:visible;box-shadow:none}
 .c-stage.single .c-layer{border-radius:16px;overflow:hidden;box-shadow:0 16px 44px rgb(60 40 20/.30),0 2px 6px rgb(60 40 20/.18)}
 .c-stage.single .c-theart{transition:none}
@@ -264,9 +267,14 @@
         if (t) Object.assign(t.heart.style, { right: "", bottom: "" });
         return;
       }
-      const W = t.box.w, H = t.box.h, m = Math.round(Math.max(18, Math.min(W, H) * 0.05));
-      const pa = p.width && p.height ? p.width / p.height : 4 / 3, aw = W - 2 * m, ah = H - 2 * m;
-      let w = aw, h = aw / pa; if (h > ah) { h = ah; w = ah * pa; }
+      // As big as the screen allows: thin margins, and the photo may be trimmed up to ~15% so its shape leans
+      // toward the screen's shape (a sideways photo on a sideways screen nearly fills it).
+      const W = t.box.w, H = t.box.h, m = Math.round(Math.max(10, Math.min(W, H) * 0.025));
+      const pa = p.width && p.height ? p.width / p.height : 4 / 3, aw = W - 2 * m, ah = H - 2 * m, sa = aw / ah;
+      const CUT = 0.15, ba = sa > pa ? Math.min(sa, pa / (1 - CUT)) : Math.max(sa, pa * (1 - CUT));
+      let w = aw, h = aw / ba; if (h > ah) { h = ah; w = ah * ba; }
+      // the space around it takes a soft wash of the photo's own colour
+      if (t.open.lastElementChild === layer) stage.style.setProperty("--wash", p.color || "#F5EFE6");
       const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
       Object.assign(layer.style, { left: x + "px", top: y + "px", width: Math.round(w) + "px", height: Math.round(h) + "px", right: "auto", bottom: "auto" });
       if (layer.classList.contains("on") || !layer.isConnected || layer === t.open.lastElementChild)
