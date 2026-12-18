@@ -68,8 +68,8 @@
   overflow-wrap:anywhere}
 .c-from{margin-top:2px;font:500 clamp(13px,1.5vmin,15px)/1.3 -apple-system,system-ui,sans-serif;opacity:.92}
 .c-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
-.c-new{background:#9E2F2A;color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
-  padding:8px 11px;border-radius:16px}
+.c-new{color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;
+  padding:4px 2px;text-shadow:0 1px 3px rgb(0 0 0/.7),0 0 10px rgb(0 0 0/.45)}
 .c-play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgb(0 0 0/.45);display:grid;place-items:center}
 .c-play svg{width:28px;height:28px;margin-left:4px}
 .c-hint{position:absolute;z-index:6;left:50%;top:max(22px,env(safe-area-inset-top));transform:translateX(-50%);background:rgb(42 36 32/.85);color:#fff;
