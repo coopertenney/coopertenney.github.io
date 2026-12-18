@@ -44,6 +44,13 @@
   transition:background .2s;-webkit-tap-highlight-color:transparent}
 .c-ctrl svg{width:16px;height:16px}
 .c-fs svg{width:18px;height:18px}
+.c-capbtn svg,.c-modebtn svg{width:20px;height:20px}
+/* Captions off: photos only (the big view still shows them) */
+.c-stage.nocap .c-tiles .c-cap,.c-stage.nocap .c-tiles .c-scrim{display:none}
+/* One at a time: each photo shown whole, like a print on the mat */
+.c-stage.single .c-tile{background:none;border-radius:0;overflow:visible;box-shadow:none}
+.c-stage.single .c-layer{border-radius:16px;overflow:hidden;box-shadow:0 16px 44px rgb(60 40 20/.30),0 2px 6px rgb(60 40 20/.18)}
+.c-stage.single .c-theart{transition:none}
 @media (hover:hover){.c-ctrl:hover{background:rgb(42 36 32/.85)}}
 @media (max-width:600px){.c-hint{top:calc(max(16px,env(safe-area-inset-top)) + 66px)}}
 .c-layer{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
@@ -171,7 +178,7 @@
       <div class="c-tiles"></div>
       <div class="c-empty" hidden>No photos yet<small>They'll show up here as the family adds them.</small></div>
       <div class="c-hint">Tap any photo to see it big</div><div class="c-hint c-fstip" role="status"></div>
-      <div class="c-ctrls"><button class="c-ctrl c-fs" hidden></button><button class="c-ctrl c-pause" hidden aria-pressed="false"></button></div>
+      <div class="c-ctrls"><button class="c-ctrl c-capbtn" hidden></button><button class="c-ctrl c-modebtn" hidden></button><button class="c-ctrl c-fs" hidden></button><button class="c-ctrl c-pause" hidden aria-pressed="false"></button></div>
       <div class="c-focus" hidden role="dialog" aria-label="Photo">
         <img class="c-fbg" alt="" aria-hidden="true"><div class="c-fmedia"></div>
         <div class="c-fbar"><div class="c-fcap"><div class="c-text"></div><div class="c-from"></div></div>
@@ -187,6 +194,7 @@
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
     let list = [], opts = {}, queue = [], tiles = [], timer = 0, stopped = false, focusIdx = -1, idleTimer = 0, paused = false;
+    const VIEW = "frame-view", view = Object.assign({ single: false, nocap: false }, store(VIEW, {}));
     const seen = new Set(store(SEEN, []));
     const byId = (id) => list.find((p) => p.id === id);
 
@@ -198,7 +206,7 @@
     }
     function onScreen() { return new Set(tiles.map((t) => t.id).filter(Boolean)); }
     // How far a photo's shape is from a box's shape (0 = same shape).
-    const misfit = (p, b) => !b || !p.width || !p.height ? 0.5 : Math.abs(Math.log((p.width / p.height) / (b.w / b.h)));
+    const misfit = (p, b) => b && b.any ? 0 : !b || !p.width || !p.height ? 0.5 : Math.abs(Math.log((p.width / p.height) / (b.w / b.h)));
     const GOOD = 0.3;                               // misfit below this = same orientation (crop under ~25%)
     function take(b, strict) {
       const shown = onScreen(), ok = (id) => !shown.has(id) && byId(id);
@@ -217,7 +225,8 @@
     function build() {
       const have = { v: 0, h: 0, sq: 0, total: list.length };
       for (const p of list) have[isTall(p) ? "v" : isWide(p) ? "h" : "sq"]++;
-      const boxes = list.length ? layout(stage.clientWidth, stage.clientHeight, have) : [];
+      const boxes = !list.length ? [] : view.single ? [{ x: 0, y: 0, w: stage.clientWidth, h: stage.clientHeight, any: true, big: true }]
+        : layout(stage.clientWidth, stage.clientHeight, have);
       while (tiles.length > boxes.length) { const t = tiles.pop(); t.el.remove(); }
       while (tiles.length < boxes.length) {
         const el = document.createElement("div"); el.className = "c-tile";
@@ -235,10 +244,10 @@
         t.el.classList.toggle("narrow", b.w < 320);
         if (t.id && byId(t.id) && misfit(byId(t.id), b) >= GOOD) { t.id = null; }
         if (!t.id) fill(t, take(b));
-        t.open.querySelectorAll(".c-layer").forEach((l) => { const p = byId(l.dataset.id); if (p) fitCap(l, b); });
+        t.open.querySelectorAll(".c-layer").forEach((l) => { const p = byId(l.dataset.id); if (p) { place(l, p, t); fitCap(l, capBox(l, b)); } });
       });
       empty.hidden = list.length > 0;
-      pauseBtn.hidden = !list.length;
+      pauseBtn.hidden = !list.length; capBtn.hidden = !list.length; modeBtn.hidden = !list.length;
     }
     function paintHeart(t) {
       const p = byId(t.shown);
@@ -248,9 +257,22 @@
       t.heart.setAttribute("aria-pressed", String(!!p.hearted));
       t.heart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
     }
-    function place(layer, p) {
+    function place(layer, p, t) {
       const img = layer.querySelector("img"); if (img) img.style.objectPosition = isTall(p) ? "50% 30%" : "50% 42%";
+      if (!view.single || !t || !t.box) {
+        Object.assign(layer.style, { left: "", top: "", width: "", height: "", right: "", bottom: "" });
+        if (t) Object.assign(t.heart.style, { right: "", bottom: "" });
+        return;
+      }
+      const W = t.box.w, H = t.box.h, m = Math.round(Math.max(18, Math.min(W, H) * 0.05));
+      const pa = p.width && p.height ? p.width / p.height : 4 / 3, aw = W - 2 * m, ah = H - 2 * m;
+      let w = aw, h = aw / pa; if (h > ah) { h = ah; w = ah * pa; }
+      const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
+      Object.assign(layer.style, { left: x + "px", top: y + "px", width: Math.round(w) + "px", height: Math.round(h) + "px", right: "auto", bottom: "auto" });
+      if (layer.classList.contains("on") || !layer.isConnected || layer === t.open.lastElementChild)
+        Object.assign(t.heart.style, { right: (W - x - Math.round(w) + 8) + "px", bottom: (H - y - Math.round(h) + 8) + "px" });
     }
+    const capBox = (layer, b) => view.single ? { w: layer.offsetWidth || b.w, big: true } : b;
     // Caption size follows the tile and the caption: short captions on big tiles get big type,
     // long ones shrink (down to a floor) to stay within two lines.
     function fitCap(layer, b) {
@@ -289,8 +311,7 @@
         return;
       }
       if (t.id !== p.id || stopped) return;
-      place(layer, p);
-      t.open.appendChild(layer); fitCap(layer, t.box);
+      t.open.appendChild(layer); place(layer, p, t); fitCap(layer, capBox(layer, t.box));
       t.shown = p.id; paintHeart(t);
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("on")));
       const old = [...t.open.querySelectorAll(".c-layer")].filter((l) => l !== layer);
@@ -300,7 +321,7 @@
       setTimeout(() => { if (t.id === p.id && !seen.has(p.id)) { seen.add(p.id); save(SEEN, [...seen].slice(-2000)); } }, 20000);
     }
     function swap() {
-      if (paused || focusIdx >= 0 || list.length <= tiles.length) return;
+      if (paused || focusIdx >= 0 || list.length <= tiles.length) return;   // (one at a time: 1 tile, so any 2+ photos rotate)
       // Oldest tile first, so every spot gets fresh photos in turn.
       for (const t of tiles.slice().sort((a, b) => a.at - b.at)) {
         const p = take(t.box, true);
@@ -310,7 +331,7 @@
     function tick() {
       clearTimeout(timer);
       if (stopped) return;
-      timer = setTimeout(() => { if (!reduce.matches) swap(); tick(); }, Math.max(4000, (opts.interval || 15000) * 0.4));
+      timer = setTimeout(() => { if (!reduce.matches) swap(); tick(); }, view.single ? (opts.interval || 15000) : Math.max(4000, (opts.interval || 15000) * 0.4));
     }
 
     // ---- pause: stops the tiles from changing until pressed again
@@ -322,6 +343,32 @@
     }
     pauseBtn.addEventListener("click", () => { paused = !paused; paintPause(); pauseBtn.blur(); if (!paused) setTimeout(swap, 600); });
     paintPause();
+
+    // ---- captions on/off and collage / one at a time (remembered on this device)
+    const capBtn = $(".c-capbtn"), modeBtn = $(".c-modebtn");
+    const CAP_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h6M7 15h10"/></svg>';
+    const CAP_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" opacity=".55"/><path d="M7 11h6M7 15h10" opacity=".55"/><path d="M4 3l16 18"/></svg>';
+    const GRID = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.6"/><rect x="13" y="3" width="8" height="6" rx="1.6"/><rect x="13" y="11" width="8" height="10" rx="1.6"/><rect x="3" y="15" width="8" height="6" rx="1.6"/></svg>';
+    const ONE = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-4 4 3 3-2 4 3" stroke-linejoin="round"/></svg>';
+    const tip = (text) => { fsTip.textContent = text; fsTip.classList.add("show"); clearTimeout(tipT); tipT = setTimeout(() => fsTip.classList.remove("show"), 2200); };
+    function paintView() {
+      stage.classList.toggle("nocap", view.nocap); stage.classList.toggle("single", view.single);
+      capBtn.innerHTML = view.nocap ? CAP_OFF : CAP_ON;
+      capBtn.setAttribute("aria-label", view.nocap ? "Show captions" : "Hide captions"); capBtn.title = capBtn.getAttribute("aria-label");
+      modeBtn.innerHTML = view.single ? GRID : ONE;
+      modeBtn.setAttribute("aria-label", view.single ? "Show a collage" : "Show one photo at a time"); modeBtn.title = modeBtn.getAttribute("aria-label");
+    }
+    capBtn.addEventListener("click", () => {
+      view.nocap = !view.nocap; save(VIEW, view); paintView(); capBtn.blur();
+      tip(view.nocap ? "Captions hidden" : "Captions showing");
+    });
+    modeBtn.addEventListener("click", () => {
+      view.single = !view.single; save(VIEW, view); paintView(); modeBtn.blur();
+      for (const t of tiles) t.el.remove();
+      tiles = []; build(); tick();
+      tip(view.single ? "One photo at a time" : "Collage");
+    });
+    paintView();
 
     // ---- full screen (Mac and iPad Safari/Chrome; iPhones and home-screen apps don't need or support it)
     const fsBtn = $(".c-fs"), docEl = document.documentElement;
@@ -439,7 +486,7 @@
 
     function repaintTiles() {
       for (const t of tiles) {
-        for (const l of t.open.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) { paintLayer(l, p); fitCap(l, t.box); } }
+        for (const l of t.open.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) { paintLayer(l, p); fitCap(l, capBox(l, t.box)); } }
         paintHeart(t);
       }
     }
