@@ -13,10 +13,18 @@
 (function () {
   const CSS = `
 .c-stage{position:absolute;inset:0;overflow:hidden;overflow:clip;background:#F5EFE6;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-/* A thin wooden picture frame around everything, with a soft shadow where the "glass" meets the wood */
-.c-stage{border:clamp(8px,1.3vmin,14px) solid #7a5634;
-  border-image:linear-gradient(135deg,#6b4729 0%,#a37a50 22%,#7d5838 45%,#b08658 68%,#6e4a2b 100%) 1;
-  box-shadow:inset 0 0 0 1px rgb(255 240 220/.35),inset 0 3px 10px rgb(40 25 10/.35),inset 0 -1px 6px rgb(40 25 10/.2)}
+/* A carved wooden picture frame around everything: dark outer edge, light ridge, wood, a groove, a gold beaded
+   lip, then a soft shadow where the "glass" meets the mat. Bands are inset shadows, so they follow every edge. */
+.c-wrap{position:absolute;inset:0;--fw:clamp(14px,2.3vmin,24px)}
+.c-frame{position:absolute;inset:0;pointer-events:none;background:#7d5636;
+  box-shadow:inset 0 0 0 calc(var(--fw)*.07) #2f1d0f,inset 0 0 0 calc(var(--fw)*.16) #c99b68,inset 0 0 0 calc(var(--fw)*.30) #9a6d43,
+    inset 0 0 0 calc(var(--fw)*.52) #7b5333,inset 0 0 0 calc(var(--fw)*.60) #4a2e17,inset 0 0 0 calc(var(--fw)*.88) #c8a04f,inset 0 0 0 var(--fw) #3a2412}
+.c-frame::after{content:"";position:absolute;inset:calc(var(--fw)*.62);border:calc(var(--fw)*.22) dotted #ecd08a;border-radius:1px;opacity:.9}
+.c-frame i{position:absolute;width:calc(var(--fw)*.62);height:calc(var(--fw)*.62);border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fff3c4,#d9b45c 45%,#8a6424 100%);box-shadow:0 1px 2px rgb(0 0 0/.4)}
+.c-frame i:nth-child(1){left:calc(var(--fw)*.19);top:calc(var(--fw)*.19)}.c-frame i:nth-child(2){right:calc(var(--fw)*.19);top:calc(var(--fw)*.19)}
+.c-frame i:nth-child(3){left:calc(var(--fw)*.19);bottom:calc(var(--fw)*.19)}.c-frame i:nth-child(4){right:calc(var(--fw)*.19);bottom:calc(var(--fw)*.19)}
+.c-wrap>.c-stage{inset:var(--fw);box-shadow:inset 0 3px 10px rgb(40 25 10/.4),inset 0 -1px 6px rgb(40 25 10/.2),inset 2px 0 6px rgb(40 25 10/.2),inset -2px 0 6px rgb(40 25 10/.2)}
 .c-tile{position:absolute;overflow:hidden;border-radius:14px;background:#DDD2C4;
   transition:left .9s ease,top .9s ease,width .9s ease,height .9s ease;-webkit-tap-highlight-color:transparent}
 .c-open{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:none;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
@@ -159,7 +167,7 @@
     if (!document.getElementById("c-css")) {
       const s = document.createElement("style"); s.id = "c-css"; s.textContent = CSS; document.head.appendChild(s);
     }
-    root.innerHTML = `<div class="c-stage" role="region" aria-label="Family photos">
+    root.innerHTML = `<div class="c-wrap"><div class="c-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="c-stage" role="region" aria-label="Family photos">
       <div class="c-tiles"></div>
       <div class="c-empty" hidden>No photos yet<small>They'll show up here as the family adds them.</small></div>
       <div class="c-hint">Tap any photo to see it big</div><div class="c-hint c-fstip" role="status"></div>
@@ -172,8 +180,8 @@
         <button class="c-btn c-arrow c-next" aria-label="Next photo">${CHEV("M9 5l7 7-7 7")}</button>
         <button class="c-btn c-sound" hidden>Tap for sound</button>
         <button class="c-btn c-back">Back to all photos</button>
-      </div></div>`;
-    const stage = root.firstElementChild, $ = (s) => stage.querySelector(s);
+      </div></div></div>`;
+    const stage = root.querySelector(".c-stage"), $ = (s) => stage.querySelector(s);
     const tilesEl = $(".c-tiles"), empty = $(".c-empty"), hint = $(".c-hint"), focus = $(".c-focus"), pauseBtn = $(".c-pause");
     const fbg = $(".c-fbg"), fmedia = $(".c-fmedia"), fheart = $(".c-heart"), sound = $(".c-sound");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
