@@ -39,6 +39,7 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
 .notice{background:#fff4e0;border:1px solid #f0d49a;border-radius:14px;padding:14px 16px;margin:12px 0}
 .notice b{display:block;margin-bottom:4px}
 .notice.good{background:#eaf5ea;border-color:#b9dcb9}
+.notice.welcome{background:#fff;border-color:#efd9c2}
 .notice .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .list{display:grid;gap:12px;margin:12px 0}
 .item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:start}
@@ -112,7 +113,7 @@ main{padding-top:34px}
   <!-- Step 2: name (once per phone) -->
   <section id="naming" hidden>
     <h1>What's your name?</h1>
-    <p class="sub">Moose and Dude will see it next to the photos you send.</p>
+    <p class="sub">Thanks for helping fill Moose and Dude's photo frame ❤️ They'll see your name next to the photos you send.</p>
     <form id="nameForm" class="stack" autocomplete="off">
       <input id="nameIn" type="text" autocapitalize="words" enterkeyhint="done" placeholder="Your first name" maxlength="40" aria-label="Your name">
       <button class="primary" type="submit">Save</button>
@@ -124,6 +125,12 @@ main{padding-top:34px}
   <section id="main" hidden>
     <h1>Add photos to the frame</h1>
     <div class="who">Sending as <b id="whoName"></b> · <button class="link" id="changeName" type="button">Change name</button></div>
+
+    <div class="notice welcome" id="welcome" hidden>
+      <b>Welcome! 🎄</b>
+      <div>Every photo you send here shows up on Moose and Dude's iPad, and they get a sweet little note that something new arrived. Trips, everyday moments, faces they miss: it all makes their day.</div>
+      <div class="row"><button class="secondary" id="welcomeOk" type="button">Got it</button></div>
+    </div>
 
     <div class="notice" id="resume" hidden>
       <b id="resumeTitle"></b>
@@ -185,6 +192,7 @@ main{padding-top:34px}
     if (!F.get(NAME)) return screen("naming");
     $("whoName").textContent = F.get(NAME);
     screen("main"); restore();
+    $("welcome").hidden = !!F.get("frame-welcomed");
   }
   $("gateForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -302,7 +310,7 @@ main{padding-top:34px}
     if (!busy && done.length && !sendable.length) {
       $("doneNote").hidden = false;
       $("doneTitle").textContent = failed.length ? `${describe(done)} sent, ${failed.length} didn't.` : `Done! ${describe(done)} sent.`;
-      $("doneText").textContent = "They'll appear on Moose and Dude's frame in a few minutes.";
+      $("doneText").textContent = "Thank you! ❤️ Moose and Dude will see them on their frame in a few minutes.";
       $("pickLabel").textContent = "Add more photos";
     } else $("doneNote").hidden = true;
     $("hint").hidden = items.length > 0;
@@ -697,7 +705,19 @@ main{padding-top:34px}
   addEventListener("beforeunload", (e) => { if (window.__busy) { e.preventDefault(); e.returnValue = ""; } });
 
   window.__frameUpload = { items: () => items };   // for local testing
-  boot();
+  $("welcomeOk").addEventListener("click", () => { F.put("frame-welcomed", true); $("welcome").hidden = true; });
+
+  // An invite link (/frame/upload/#p=family-passcode) signs this phone in with one tap; the passcode is then
+  // removed from the address bar. A wrong or old one just shows the passcode screen.
+  const inv = location.hash.match(/[#&]p=([^&]+)/);
+  if (inv) {
+    history.replaceState(null, "", location.pathname + location.search);
+    const p = decodeURIComponent(inv[1]);
+    F.rpc("frame_access", { p_cred: p })
+      .then((r) => { if (r && r.ok && (r.role === "family" || r.role === "admin")) F.put(PASS, p); })
+      .catch(() => {})
+      .finally(boot);
+  } else boot();
 })();
 </script>
 </body>
