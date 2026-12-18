@@ -87,12 +87,16 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
 .cmp-foot{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:8px}
 .cmp-foot .secondary{padding:14px 18px}
 .thumb{cursor:pointer}
+.adminlink{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));font-size:15px;color:var(--sub);text-decoration:none;padding:8px 12px;border:1px solid var(--line);border-radius:20px;background:#fff}
+.adminlink:hover{color:var(--ink);border-color:#d6ccbe}
+main{padding-top:34px}
 [hidden]{display:none!important}
 .spin{width:18px;height:18px;border:3px solid #e3d9cc;border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;flex:none}
 @keyframes s{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+<a class="adminlink" href="/frame/admin/">Admin login</a>
 <main>
   <!-- Step 1: family passcode (once per phone) -->
   <section id="gate" hidden>
