@@ -30,6 +30,18 @@ textarea{resize:vertical;min-height:44px}
 .err{color:#b3261e;min-height:1.4em}
 .okmsg{color:var(--ok)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.folders{display:grid;gap:14px}
+.folder{background:#efebe4;border-radius:16px;padding:4px 12px}
+.folder[open]{padding-bottom:12px}
+.folder summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 2px;font-weight:600;user-select:none}
+.folder summary::-webkit-details-marker{display:none}
+.folder summary svg{flex:none;width:24px;height:24px;color:#b38a4a}
+.folder summary .chev{margin-left:auto;transition:transform .2s;color:var(--sub);width:18px;height:18px}
+.folder[open] summary .chev{transform:rotate(90deg)}
+.folder summary .n{font-weight:400;color:var(--sub);font-size:14px}
+.folder .peek{display:flex;margin-left:6px}
+.folder .peek i{width:26px;height:26px;border-radius:6px;background:#ddd center/cover;border:2px solid #efebe4;margin-left:-8px}
+.folder[open] .peek{display:none}
 .ph{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;position:relative}
 .ph .who{position:absolute;left:8px;bottom:8px;background:rgb(0 0 0/.58);color:#fff;font-size:13px;font-weight:600;border-radius:7px;padding:3px 8px;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph .x{position:absolute;top:8px;right:8px;z-index:2;min-height:0;width:30px;height:30px;padding:0;border-radius:15px;background:rgb(0 0 0/.55);color:#fff;
@@ -73,7 +85,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
     <div id="tab-photos">
       <div class="row" style="margin-bottom:12px"><span class="sub" id="photoCount"></span><span style="flex:1"></span>
         <button id="purge" hidden>Clean up unfinished uploads</button><button id="reload">Refresh</button></div>
-      <div class="grid" id="grid"></div>
+      <div class="folders" id="grid"></div>
     </div>
 
     <div id="tab-settings" hidden>
@@ -154,7 +166,33 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
     $("photoCount").textContent = `${ps.length - pend.length} photos and videos · ${ps.reduce((s, p) => s + (p.hearts || 0), 0)} hearts`;
     $("purge").hidden = !pend.length; $("purge").textContent = `Clean up unfinished uploads (${pend.length})`;
     $("grid").innerHTML = "";
-    for (const p of ps) {
+    // Folders = upload sessions: same sender, each photo within 30 minutes of the one before. Newest first.
+    const sorted = ps.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const groups = [];
+    for (const p of sorted) {
+      const g = groups.at(-1), last = g && g.photos.at(-1);
+      if (g && (p.uploader || "") === g.who && new Date(last.created_at) - new Date(p.created_at) <= 30 * 60 * 1000) g.photos.push(p);
+      else groups.push({ who: p.uploader || "", photos: [p] });
+    }
+    const FOLD = "frame-admin-folders", openState = F.get(FOLD) || {};
+    const gridFor = new Map();
+    const FOLDER_I = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.2h7A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
+    const CHEV_I = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+    groups.forEach((g, i) => {
+      const newest = new Date(g.photos[0].created_at), key = g.photos.at(-1).id;  // oldest photo's id stays put as the folder grows
+      const day = newest.toLocaleDateString(undefined, { month: "short", day: "numeric", year: newest.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+      const time = newest.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      const det = document.createElement("details"); det.className = "folder";
+      det.open = key in openState ? openState[key] : i < 3;
+      const n = g.photos.length;
+      det.innerHTML = `<summary>${FOLDER_I}<span>${esc(g.who || "Someone")} · ${esc(day)}, ${esc(time)}</span><span class="n">${n} ${n === 1 ? "photo" : "photos"}</span>
+        <span class="peek">${g.photos.slice(0, 4).map((p) => `<i style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"></i>`).join("")}</span>${CHEV_I}</summary><div class="grid"></div>`;
+      det.addEventListener("toggle", () => { const st = F.get(FOLD) || {}; st[key] = det.open; F.put(FOLD, st); });
+      const grid = det.querySelector(".grid");
+      for (const p of g.photos) gridFor.set(p.id, grid);
+      $("grid").appendChild(det);
+    });
+    for (const p of sorted) {
       const el = document.createElement("div"); el.className = "ph" + (p.hidden ? " hidden" : "");
       const tags = [p.kind === "video" ? "Video" : "", p.status === "pending" ? "Unfinished" : "", p.hidden ? "Hidden" : "", p.hearts ? `♥ ${p.hearts}` : ""].filter(Boolean);
       el.innerHTML = `<a class="img" target="_blank" rel="noopener" href="${esc(F.mediaUrl(p.full))}" style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"><div class="tag">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>${p.uploader ? `<span class="who">${esc(p.uploader)}</span>` : ""}</a>
@@ -193,7 +231,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
         loadPhotos();
       };
       x.onblur = disarm;
-      $("grid").appendChild(el);
+      gridFor.get(p.id).appendChild(el);
     }
   }
   $("reload").onclick = loadPhotos;
