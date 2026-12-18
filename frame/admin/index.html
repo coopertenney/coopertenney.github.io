@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frame admin</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{--bg:#f6f5f3;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e1dc;--acc:#b3261e;--ok:#2e7d32}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left))}
+main{max-width:980px;margin:0 auto}
+h1{font-size:24px;margin:4px 0 12px}
+h2{font-size:18px;margin:0 0 8px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 14px;background:#e9e6e0;color:var(--ink);min-height:40px}
+button.p{background:var(--acc);color:#fff;font-weight:600}
+button.danger{color:#b3261e}
+button:disabled{opacity:.5}
+input,textarea{font:inherit;font-size:16px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);width:100%}
+textarea{resize:vertical;min-height:44px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:160px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.sub{color:var(--sub);font-size:14px}
+.err{color:#b3261e;min-height:1.4em}
+.okmsg{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.ph{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;position:relative}
+.ph .who{position:absolute;left:8px;bottom:8px;background:rgb(0 0 0/.58);color:#fff;font-size:13px;font-weight:600;border-radius:7px;padding:3px 8px;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .x{position:absolute;top:8px;right:8px;z-index:2;min-height:0;width:30px;height:30px;padding:0;border-radius:15px;background:rgb(0 0 0/.55);color:#fff;
+  font-size:19px;line-height:30px;text-align:center;transition:background .15s,width .15s}
+.ph .x:hover{background:rgb(0 0 0/.8)}
+.ph .x.arm{width:auto;padding:0 12px;background:var(--acc);font-size:14px;font-weight:600}
+.ph .cap{position:relative}
+.ph .cap textarea{display:block}
+.ph .state{position:absolute;right:8px;bottom:6px;font-size:12px;color:var(--ok);opacity:0;transition:opacity .3s;pointer-events:none}
+.ph .state.show{opacity:1}
+.ph .state.bad{color:#b3261e}
+.ph .img{aspect-ratio:4/3;background:#ddd center/cover no-repeat;position:relative}
+.ph .tag{position:absolute;left:8px;top:8px;display:flex;gap:4px}
+.ph .tag span{background:rgb(0 0 0/.65);color:#fff;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px}
+.ph .in{padding:10px;display:grid;gap:8px}
+.ph.hidden .img{opacity:.45}
+.ra{flex:none!important}
+.addbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--acc);color:#fff;text-decoration:none;font-size:19px;font-weight:600;border-radius:14px;min-height:60px;margin:0 0 14px}
+.link{word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#f1efe9;padding:8px;border-radius:8px}
+iframe{width:100%;height:520px;border:1px solid var(--line);border-radius:10px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="login" hidden>
+    <h1>Frame admin</h1>
+    <form id="loginForm" class="card" autocomplete="off">
+      <div class="row"><input id="loginPass" type="password" placeholder="Admin passcode" aria-label="Admin passcode"><button class="p" type="submit">Sign in</button></div>
+      <label class="row sub" style="margin-top:8px"><input id="remember" type="checkbox" checked style="width:auto"> Remember on this device</label>
+      <div class="err" id="loginErr"></div>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="row" style="justify-content:space-between"><h1>Frame admin</h1><button id="signOut">Sign out</button></div>
+    <div class="tabs" role="tablist"><button role="tab" data-tab="photos" aria-selected="true">Photos</button><button role="tab" data-tab="settings" aria-selected="false">Settings</button></div>
+
+    <div id="tab-photos">
+      <a class="addbtn" id="addPhotos" href="../upload/">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>
+        Add photos</a>
+      <div class="row" style="margin-bottom:12px"><span class="sub" id="photoCount"></span><span style="flex:1"></span>
+        <button id="purge" hidden>Clean up unfinished uploads</button><button id="reload">Refresh</button></div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div id="tab-settings" hidden>
+      <div class="card">
+        <h2>Frame link</h2>
+        <p class="sub">The link in emails. Anyone with it can watch the frame (not upload). Making a new one stops the old one; devices using it will ask for the family word.</p>
+        <div class="link" id="keyLink" hidden></div>
+        <div class="row" style="margin-top:8px"><button id="showKey">Show link</button><button id="copyKey" hidden>Copy</button><button id="rotate" class="danger">Make a new link</button></div>
+        <div class="err" id="keyErr"></div>
+      </div>
+      <div class="card">
+        <h2>Passcodes</h2>
+        <p class="sub">Capitals and extra spaces are ignored. Family passcode = watch + upload. Frame word (optional) = watch only, for typing on the frame's lock screen.</p>
+        <div class="row"><input id="famIn" placeholder="New family passcode"><button data-secret="family_pass" data-in="famIn">Change</button></div>
+        <div class="row" style="margin-top:8px"><input id="wordIn" placeholder="Frame word (watch only)"><button data-secret="view_word" data-in="wordIn">Set</button><button id="clearWord">Remove</button></div>
+        <div class="row" style="margin-top:8px"><input id="adminIn" type="password" placeholder="New admin passcode"><button data-secret="admin_pass" data-in="adminIn">Change</button></div>
+        <div class="sub" id="secretsSet" style="margin-top:8px"></div>
+        <div class="err" id="secErr"></div>
+      </div>
+      <div class="card">
+        <h2>Email list</h2>
+        <p class="sub">Who gets "new photos" emails. Click an address or name to change it. Emails go out once uploads have been quiet for 20 minutes, at most twice a day.</p>
+        <table id="recips"></table>
+        <form id="addRecip" class="row" style="margin-top:8px" autocomplete="off">
+          <input id="rEmail" type="email" placeholder="email@example.com"><input id="rName" placeholder="Name (optional)" style="max-width:200px"><button class="p" type="submit">Add</button>
+        </form>
+        <div class="err" id="recErr"></div>
+      </div>
+      <div class="card">
+        <h2>Emails</h2>
+        <div id="emailStatus" class="sub"></div>
+        <div class="row" style="margin-top:8px"><button id="preview">Preview the next email</button></div>
+        <div class="sub" id="previewMsg"></div>
+        <iframe id="previewFrame" hidden sandbox=""></iframe>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="../common.js?v=2"></script>
+<script>
+(function () {
+  const F = window.Frame, $ = (id) => document.getElementById(id);
+  const KEY = "frame-admin-pass";
+  let pass = F.get(KEY) || sessionStorage.getItem(KEY) || null;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const when = (t) => t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const frameLink = (k) => `${location.origin}${location.pathname.replace(/admin\/.*$/, "")}#k=${encodeURIComponent(k)}`;
+
+  async function admin(action, args) {
+    const r = await F.rpc("frame_admin", { p_admin: pass, p_action: action, p_args: args || {} });
+    if (r && !r.ok && (r.error === "wrong" || r.error === "not_allowed")) { signOut("Your admin passcode no longer works."); }
+    return r || { ok: false };
+  }
+  function signOut(msg) { pass = null; F.put(KEY, null); sessionStorage.removeItem(KEY); $("app").hidden = true; $("login").hidden = false; $("loginErr").textContent = msg || ""; }
+  $("signOut").onclick = () => signOut();
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("loginErr").textContent = "";
+    const p = $("loginPass").value;
+    try {
+      const r = await F.rpc("frame_access", { p_cred: p });
+      if (!r || !r.ok || r.role !== "admin") { $("loginErr").textContent = r && r.ok ? "That isn't the admin passcode." : F.say(r && r.error); return; }
+      pass = p; if ($("remember").checked) F.put(KEY, p); else sessionStorage.setItem(KEY, p);
+      $("loginPass").value = ""; start();
+    } catch (err) { $("loginErr").textContent = F.say(err instanceof F.NetError ? "offline" : ""); }
+  });
+
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
+    $("tab-photos").hidden = b.dataset.tab !== "photos"; $("tab-settings").hidden = b.dataset.tab !== "settings";
+    if (b.dataset.tab === "settings") loadSettings();
+  });
+
+  // ---------------------------------------------------------------- photos
+  async function loadPhotos() {
+    const r = await admin("list"); if (!r.ok) return;
+    const ps = r.photos, pend = ps.filter((p) => p.status === "pending");
+    $("photoCount").textContent = `${ps.length - pend.length} photos and videos · ${ps.reduce((s, p) => s + (p.hearts || 0), 0)} hearts`;
+    $("purge").hidden = !pend.length; $("purge").textContent = `Clean up unfinished uploads (${pend.length})`;
+    $("grid").innerHTML = "";
+    for (const p of ps) {
+      const el = document.createElement("div"); el.className = "ph" + (p.hidden ? " hidden" : "");
+      const tags = [p.kind === "video" ? "Video" : "", p.status === "pending" ? "Unfinished" : "", p.hidden ? "Hidden" : "", p.hearts ? `♥ ${p.hearts}` : ""].filter(Boolean);
+      el.innerHTML = `<a class="img" target="_blank" rel="noopener" href="${esc(F.mediaUrl(p.full))}" style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"><div class="tag">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>${p.uploader ? `<span class="who">${esc(p.uploader)}</span>` : ""}</a>
+        <button class="x" aria-label="Delete this photo" title="Delete">×</button>
+        <div class="in"><div class="cap"><textarea rows="2" placeholder="Add a caption" aria-label="Caption">${esc(p.caption)}</textarea><span class="state" aria-live="polite"></span></div></div>`;
+      // Captions save on their own: shortly after typing stops, and when the box loses focus.
+      const ta = el.querySelector("textarea"), state = el.querySelector(".state");
+      let saved = p.caption || "", t = 0, busy = false;
+      const flash = (text, bad) => { state.textContent = text; state.classList.toggle("bad", !!bad); state.classList.add("show"); clearTimeout(state._t); if (!bad) state._t = setTimeout(() => state.classList.remove("show"), 1500); };
+      async function saveCap() {
+        clearTimeout(t);
+        const v = ta.value.trim();
+        if (v === saved || busy) return;
+        busy = true;
+        try {
+          const r = await admin("caption", { id: p.id, caption: v });
+          if (r && r.ok) { saved = v; p.caption = v; flash("Saved"); } else flash("Not saved", true);
+        } catch { flash("Not saved: offline", true); }
+        busy = false;
+        if (ta.value.trim() !== saved) t = setTimeout(saveCap, 800);
+      }
+      ta.oninput = () => { clearTimeout(t); t = setTimeout(saveCap, 800); };
+      ta.onblur = saveCap;
+      // Small × in the corner; first click asks, second click deletes.
+      const x = el.querySelector(".x");
+      let armT = 0;
+      const disarm = () => { clearTimeout(armT); x.classList.remove("arm"); x.textContent = "×"; x.setAttribute("aria-label", "Delete this photo"); };
+      x.onclick = async () => {
+        if (!x.classList.contains("arm")) {
+          x.classList.add("arm"); x.textContent = "Delete?"; x.setAttribute("aria-label", "Click again to delete for good");
+          armT = setTimeout(disarm, 3000); return;
+        }
+        clearTimeout(armT); x.disabled = true; x.textContent = "Deleting…";
+        try { const r = await F.api("delete", { pass, id: p.id }); if (!r.ok) { x.disabled = false; disarm(); flash("Couldn't delete", true); return; } }
+        catch { x.disabled = false; disarm(); flash("Couldn't delete: offline", true); return; }
+        loadPhotos();
+      };
+      x.onblur = disarm;
+      $("grid").appendChild(el);
+    }
+  }
+  $("reload").onclick = loadPhotos;
+  // The upload page takes the admin passcode too: hand it over so there's no second sign-in.
+  $("addPhotos").addEventListener("click", () => { if (pass) F.put("frame-family-pass", pass); });
+  $("purge").onclick = async () => {
+    $("purge").disabled = true;
+    try { const r = await F.api("purge", { pass }); alert(r.ok ? `Removed ${r.removed} unfinished upload(s) older than 6 hours.` : "Couldn't clean up: " + r.error); }
+    catch { alert("Couldn't clean up. Check your connection."); }
+    $("purge").disabled = false; loadPhotos();
+  };
+
+  // ---------------------------------------------------------------- settings
+  async function loadSettings() {
+    const [s, rc, es] = await Promise.all([admin("secrets"), admin("recipients"), admin("email_status")]);
+    if (s.ok) {
+      const names = { family_pass: "family passcode", view_word: "frame word", admin_pass: "admin passcode", frame_key: "frame link" };
+      $("secretsSet").textContent = "Set: " + Object.entries(s.set).map(([k, t]) => `${names[k] || k} (changed ${when(t)})`).join(", ");
+    }
+    if (rc.ok) {
+      $("recips").innerHTML = rc.recipients.length ? "" : '<tr><td class="sub">Nobody yet.</td></tr>';
+      for (const r of rc.recipients) {
+        // Each row edits in place: changes save when you leave the box or press Return.
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><input class="re" type="email" aria-label="Email" value="${esc(r.email)}"></td><td><input class="rn" aria-label="Name" placeholder="Name" value="${esc(r.name || "")}"></td>
+          <td><label class="row" style="flex-wrap:nowrap" title="Gets emails when this is on"><input class="ra" type="checkbox" ${r.active ? "checked" : ""} style="width:auto"> on</label></td>
+          <td style="white-space:nowrap"><span class="rs sub"></span> <button class="rx" aria-label="Remove ${esc(r.email)}" title="Remove" style="min-height:0;width:30px;height:30px;padding:0;border-radius:15px">×</button></td>`;
+        const em = tr.querySelector(".re"), nm = tr.querySelector(".rn"), st = tr.querySelector(".rs");
+        let cur = { email: r.email, name: r.name || "" };
+        async function saveRow() {
+          const next = { email: em.value.trim().toLowerCase(), name: nm.value.trim() };
+          if (next.email === cur.email && next.name === cur.name) return;
+          const res = await admin("recipient_edit", { email: cur.email, new_email: next.email, name: next.name });
+          if (res.ok) { cur = next; em.value = next.email; st.textContent = "Saved"; st.style.color = "var(--ok)"; setTimeout(() => st.textContent = "", 1500); }
+          else { st.textContent = res.error === "bad_email" ? "Not an email" : res.error === "duplicate" ? "Already on the list" : "Not saved"; st.style.color = "#b3261e"; }
+        }
+        for (const i of [em, nm]) { i.addEventListener("blur", saveRow); i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); i.blur(); } }); }
+        tr.querySelector(".ra").onchange = (e) => admin("recipient_active", { email: cur.email, active: e.target.checked });
+        tr.querySelector(".rx").onclick = async () => { if (confirm(`Stop emailing ${cur.email}?`)) { await admin("recipient_remove", { email: cur.email }); loadSettings(); } };
+        $("recips").appendChild(tr);
+      }
+    }
+    if (es.ok) {
+      const last = es.batches[0];
+      $("emailStatus").innerHTML = `${es.waiting} new photo(s) not yet announced. Last upload: ${esc(when(es.last_upload) || "never")}.`
+        + (last ? `<br>Last email: ${esc(last.status)} ${esc(when(last.claimed_at))} (${last.photo_count} photos)${last.note ? " · " + esc(last.note) : ""}` : "<br>No emails sent yet.");
+    }
+  }
+  $("addRecip").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("recErr").textContent = "";
+    const r = await admin("recipient_add", { email: $("rEmail").value, name: $("rName").value });
+    if (!r.ok) { $("recErr").textContent = r.error === "bad_email" ? "That doesn't look like an email address." : "Couldn't add it."; return; }
+    $("rEmail").value = $("rName").value = ""; loadSettings();
+  });
+  document.querySelectorAll("[data-secret]").forEach((b) => b.onclick = async () => {
+    const input = $(b.dataset.in), v = input.value; $("secErr").textContent = "";
+    if (!v.trim()) { $("secErr").textContent = "Type the new value first."; return; }
+    const r = await admin("set_secret", { name: b.dataset.secret, value: v });
+    if (!r.ok) { $("secErr").textContent = r.error === "too_short" ? "Use at least 4 characters." : "Couldn't save it."; return; }
+    if (b.dataset.secret === "admin_pass") { pass = v; if (F.get(KEY)) F.put(KEY, v); else sessionStorage.setItem(KEY, v); }
+    input.value = ""; $("secErr").innerHTML = '<span class="okmsg">Saved.</span>'; loadSettings();
+  });
+  $("clearWord").onclick = async () => { if (confirm("Remove the frame word?")) { await admin("set_secret", { name: "view_word", value: "" }); loadSettings(); } };
+
+  function showLink(k) { $("keyLink").hidden = false; $("keyLink").textContent = frameLink(k); $("copyKey").hidden = false; }
+  $("showKey").onclick = async () => { const r = await admin("show_key"); if (r.ok && r.key) showLink(r.key); else $("keyErr").textContent = "No link has been made yet. Tap Make a new link."; };
+  $("copyKey").onclick = async () => { try { await navigator.clipboard.writeText($("keyLink").textContent); $("copyKey").textContent = "Copied"; setTimeout(() => $("copyKey").textContent = "Copy", 1500); } catch {} };
+  $("rotate").onclick = async () => {
+    if (!confirm("Make a new frame link? The old link stops working. Grandma and Grandpa's devices will ask for the family word until they open a link from a new email.")) return;
+    const r = await admin("rotate_key"); if (r.ok) { showLink(r.key); loadSettings(); } else $("keyErr").textContent = "Couldn't make a new link.";
+  };
+  $("preview").onclick = async () => {
+    $("previewMsg").textContent = "Loading…"; $("previewFrame").hidden = true;
+    try {
+      const r = await F.api("notify", { pass, dry: true });
+      if (!r.ok) { $("previewMsg").textContent = "Couldn't load: " + r.error; return; }
+      if (!r.html) { $("previewMsg").textContent = `Nothing to send right now: ${r.reason}${r.waiting ? ` (${r.waiting} waiting)` : ""}.`; return; }
+      $("previewMsg").textContent = `Subject: "${r.subject}" · to ${r.recipients.map((x) => x.email).join(", ")}`;
+      $("previewFrame").srcdoc = r.html; $("previewFrame").hidden = false;
+    } catch { $("previewMsg").textContent = "Couldn't reach the server."; }
+  };
+
+  function start() { $("login").hidden = true; $("app").hidden = false; loadPhotos(); }
+  if (pass) start(); else $("login").hidden = false;
+})();
+</script>
+</body>
+</html>
