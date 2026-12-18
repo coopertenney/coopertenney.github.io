@@ -36,10 +36,6 @@
 .c-layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%;
   animation:c-drift 32s linear both}
 @keyframes c-drift{from{transform:scale(1)}to{transform:scale(1.03)}}
-.c-layer img.c-bg{animation:none;filter:blur(34px) brightness(.88) saturate(1.15);transform:scale(1.2)}
-.c-layer.whole.side img:not(.c-bg){-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
-.c-layer.whole.ends img:not(.c-bg){-webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
-.c-layer.whole img:not(.c-bg){inset:auto}
 .c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(30%,110px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.5))}
 .c-cap{position:absolute;left:clamp(14px,2.2vmin,24px);right:calc(clamp(14px,2.2vmin,24px) + 62px);bottom:clamp(12px,2vmin,22px);color:#fff;text-align:left}
 .c-text{font:400 var(--cap,22px)/1.15 "New York",ui-serif,Georgia,serif;text-shadow:0 1px 10px rgb(0 0 0/.45);
@@ -103,25 +99,52 @@
   function store(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 
-  // Tile boxes for the current screen. Each slot says which shape of photo suits it best.
-  function layout(W, H, n) {
+  // Tile boxes for the current screen. Tiles have real photo shapes (3:4 upright, 4:3 sideways), arranged in
+  // columns (wide screens) or rows (tall screens), so photos fill their spot with almost nothing cut off.
+  // The arrangement is picked from a few templates by how much of the screen it fills and which photos exist.
+  const ASPECT = { v: 3 / 4, h: 4 / 3 };
+  const WIDE_T = [
+    [["v", 1], ["h", 2], ["v", 2]], [["v", 2], ["h", 2], ["v", 1]], [["h", 2], ["v", 1], ["h", 2]],
+    [["v", 1], ["h", 2]], [["h", 2], ["v", 1]], [["v", 1], ["v", 1]], [["h", 2], ["h", 2]], [["v", 1], ["v", 2]],
+    [["v", 1], ["h", 1]], [["v", 1], ["v", 1], ["v", 1]], [["h", 1]], [["v", 1]],
+  ];
+  const TALL_T = [
+    [["h", 1], ["v", 2], ["h", 1]], [["h", 1], ["v", 2], ["h", 2]], [["h", 1], ["v", 2]], [["v", 2], ["h", 1]],
+    [["h", 1], ["h", 1]], [["h", 1], ["h", 1], ["h", 1]], [["v", 2], ["v", 2]], [["v", 1], ["h", 1]], [["h", 1], ["v", 1]],
+    [["v", 1]], [["h", 1]],
+  ];
+  function layout(W, H, have) {
     const g = Math.round(Math.max(8, Math.min(14, Math.min(W, H) * 0.014)));
-    const box = (x, y, w, h, pref, big) => ({ x, y, w, h, pref, big });
-    if (n <= 1) return [box(0, 0, W, H, "", true)];
-    if (W / H >= 1.15) {                       // iPad / Mac / phone sideways
-      const h = H - 2 * g, A = Math.round(Math.min(h * 0.75, (W - 3 * g) * 0.56)), rx = 2 * g + A, rw = W - 3 * g - A;
-      if (n === 2) { const w = (W - 3 * g) / 2; return [box(g, g, w, h, "v", true), box(2 * g + w, g, w, h, "v", true)]; }
-      const th = (h - g) / 2;
-      if (n === 3) return [box(g, g, A, h, "v", true), box(rx, g, rw, th, "h"), box(rx, 2 * g + th, rw, th, "h")];
-      const sw = (rw - g) / 2;
-      return [box(g, g, A, h, "v", true), box(rx, g, rw, th, "h"), box(rx, 2 * g + th, sw, th, "v"), box(rx + sw + g, 2 * g + th, sw, th, "v")];
+    const wide = W >= H, Main = wide ? W : H, Cross = wide ? H : W;
+    let best = null;
+    for (const tpl of wide ? WIDE_T : TALL_T) {
+      const need = { v: 0, h: 0 }; let slots = 0;
+      for (const [o, k] of tpl) { need[o] += k; slots += k; }
+      if (slots > have.total) continue;
+      // photos that would land in the wrong shape of tile
+      const short = Math.max(0, need.v - have.v - have.sq) + Math.max(0, need.h - have.h - have.sq);
+      // main extent of a group = r * (L - (k-1)g) / k, with r = tile main/cross ratio
+      let A = 0, B = 0;
+      for (const [o, k] of tpl) { const rr = wide ? ASPECT[o] : 1 / ASPECT[o]; A += rr / k; B += rr * (k - 1) / k; }
+      const L = Math.min(Cross - 2 * g, (Main - (tpl.length + 1) * g + g * B) / A);
+      if (L <= 0) continue;
+      const mainUsed = L * A - g * B + (tpl.length + 1) * g;
+      const score = (L * mainUsed) / (W * H) + 0.03 * Math.min(slots, 5) - 0.5 * short;
+      if (!best || score > best.score) best = { tpl, L, mainUsed, score };
     }
-    const w = W - 2 * g;                       // phone / iPad upright
-    if (n === 2) { const h = (H - 3 * g) / 2; return [box(g, g, w, h, "h", true), box(g, 2 * g + h, w, h, "h", true)]; }
-    const topH = Math.round((H - 3 * g) * 0.4), by = 2 * g + topH, bh = H - by - g;
-    if (n === 3) { const bw = (w - g) / 2; return [box(g, g, w, topH, "h", true), box(g, by, bw, bh, "v"), box(2 * g + bw, by, bw, bh, "v")]; }
-    const bw = Math.round((w - g) * 0.6), sw = w - g - bw, sh = (bh - g) / 2;
-    return [box(g, g, w, topH, "h", true), box(g, by, bw, bh, "v", true), box(2 * g + bw, by, sw, sh, "v"), box(2 * g + bw, by + sh + g, sw, sh, "v")];
+    if (!best) return [];
+    const { tpl, L } = best, boxes = [];
+    let m = (Main - best.mainUsed) / 2 + g;
+    const c0 = (Cross - L) / 2;
+    for (const [o, k] of tpl) {
+      const cs = (L - (k - 1) * g) / k, ms = (wide ? ASPECT[o] : 1 / ASPECT[o]) * cs;
+      for (let i = 0; i < k; i++) {
+        const c = c0 + i * (cs + g);
+        boxes.push(wide ? { x: m, y: c, w: ms, h: cs, pref: o, big: k === 1 } : { x: c, y: m, w: cs, h: ms, pref: o, big: k === 1 });
+      }
+      m += ms + g;
+    }
+    return boxes.map((b) => ({ ...b, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) }));
   }
 
   window.FrameRenderer = function (root) {
@@ -160,23 +183,25 @@
     function onScreen() { return new Set(tiles.map((t) => t.id).filter(Boolean)); }
     // How far a photo's shape is from a box's shape (0 = same shape).
     const misfit = (p, b) => !b || !p.width || !p.height ? 0.5 : Math.abs(Math.log((p.width / p.height) / (b.w / b.h)));
-    function take(b) {
-      const shown = onScreen();
-      for (let pass = 0; pass < 2; pass++) {
-        if (!queue.length) refill();
-        const look = queue.slice(0, 8).filter((x) => !shown.has(x) && byId(x));
-        let id = look.sort((x, y) => misfit(byId(x), b) - misfit(byId(y), b))[0];
-        if (!id) id = queue.find((x) => !shown.has(x) && byId(x));
-        if (id) { queue.splice(queue.indexOf(id), 1); return byId(id); }
-        queue = [];
-      }
-      return null;
+    const GOOD = 0.3;                               // misfit below this = same orientation (crop under ~25%)
+    function take(b, strict) {
+      const shown = onScreen(), ok = (id) => !shown.has(id) && byId(id);
+      if (!queue.filter(ok).length) refill();
+      const free = queue.filter(ok);
+      // next in line that suits this tile; else any unshown photo that suits it; else (not strict) the closest shape
+      let id = free.find((x) => misfit(byId(x), b) < GOOD);
+      if (!id) { const p = list.find((q) => !shown.has(q.id) && misfit(q, b) < GOOD); if (p) id = p.id; }
+      if (!id && !strict) id = free.slice().sort((x, y) => misfit(byId(x), b) - misfit(byId(y), b))[0];
+      if (!id) return null;
+      const i = queue.indexOf(id); if (i >= 0) queue.splice(i, 1);
+      return byId(id);
     }
 
     // ---- tiles
     function build() {
-      const n = Math.min(list.length, 4);
-      const boxes = n ? layout(stage.clientWidth, stage.clientHeight, n) : [];
+      const have = { v: 0, h: 0, sq: 0, total: list.length };
+      for (const p of list) have[isTall(p) ? "v" : isWide(p) ? "h" : "sq"]++;
+      const boxes = list.length ? layout(stage.clientWidth, stage.clientHeight, have) : [];
       while (tiles.length > boxes.length) { const t = tiles.pop(); t.el.remove(); }
       while (tiles.length < boxes.length) {
         const el = document.createElement("div"); el.className = "c-tile";
@@ -191,8 +216,9 @@
       boxes.forEach((b, i) => {
         const t = tiles[i]; t.box = b;
         Object.assign(t.el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+        if (t.id && byId(t.id) && misfit(byId(t.id), b) >= GOOD) { t.id = null; }
         if (!t.id) fill(t, take(b));
-        t.open.querySelectorAll(".c-layer").forEach((l) => { const p = byId(l.dataset.id); if (p) { place(l, p, b); fitCap(l, b); } });
+        t.open.querySelectorAll(".c-layer").forEach((l) => { const p = byId(l.dataset.id); if (p) fitCap(l, b); });
       });
       empty.hidden = list.length > 0;
       pauseBtn.hidden = !list.length;
@@ -205,30 +231,8 @@
       t.heart.setAttribute("aria-pressed", String(!!p.hearted));
       t.heart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
     }
-    // Crop as little as possible: if filling the box would cut off more than ~15% of the photo, show it
-    // nearly whole over a soft, blurred copy of itself instead.
-    const MAX_CUT = 0.15;
-    function place(layer, p, b) {
-      const img = layer.querySelector("img:not(.c-bg)"); if (!img || !b) return;
-      const pa = p.width && p.height ? p.width / p.height : 0, ba = b.w / b.h;
-      const cut = pa ? 1 - Math.min(pa / ba, ba / pa) : 0;
-      let bg = layer.querySelector(".c-bg");
-      if (cut <= MAX_CUT) {
-        layer.classList.remove("whole", "side", "ends"); if (bg) bg.remove();
-        Object.assign(img.style, { left: "", top: "", width: "", height: "" });
-        img.style.objectPosition = isTall(p) ? "50% 30%" : "50% 40%";
-        return;
-      }
-      if (!bg) { bg = new Image(); bg.className = "c-bg"; bg.alt = ""; bg.draggable = false; bg.src = img.src; layer.insertBefore(bg, img); }
-      layer.classList.add("whole");
-      layer.classList.toggle("side", pa <= ba);   // blurred strips left and right: fade those edges
-      layer.classList.toggle("ends", pa > ba);    // strips above and below
-      const k = 1 / (1 - MAX_CUT);           // grow past "whole" by the crop we allow
-      let w, h;
-      if (pa > ba) { w = 100 * k; h = Math.min(100, (ba / pa) * 100 * k); }
-      else { h = 100 * k; w = Math.min(100, (pa / ba) * 100 * k); }
-      Object.assign(img.style, { width: w + "%", height: h + "%", left: (100 - w) / 2 + "%", top: (100 - h) / 2 + "%" });
-      img.style.objectPosition = isTall(p) ? "50% 30%" : "50% 45%";
+    function place(layer, p) {
+      const img = layer.querySelector("img"); if (img) img.style.objectPosition = isTall(p) ? "50% 30%" : "50% 42%";
     }
     // Caption size follows the tile and the caption: short captions on big tiles get big type,
     // long ones shrink (down to a floor) to stay within two lines.
@@ -262,7 +266,7 @@
         return;
       }
       if (t.id !== p.id || stopped) return;
-      place(layer, p, t.box);
+      place(layer, p);
       t.open.appendChild(layer); fitCap(layer, t.box);
       t.shown = p.id; paintHeart(t);
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("on")));
@@ -274,8 +278,10 @@
     function swap() {
       if (paused || focusIdx >= 0 || list.length <= tiles.length) return;
       // Oldest tile first, so every spot gets fresh photos in turn.
-      const t = tiles.slice().sort((a, b) => a.at - b.at)[0];
-      if (t) fill(t, take(t.box));
+      for (const t of tiles.slice().sort((a, b) => a.at - b.at)) {
+        const p = take(t.box, true);
+        if (p) { fill(t, p); return; }
+      }
     }
     function tick() {
       clearTimeout(timer);
@@ -446,11 +452,10 @@
       addPhotos(photos) {
         const fresh = photos.filter((p) => !byId(p.id));
         if (!fresh.length) return;
-        const before = Math.min(list.length, 4);
         list = fresh.concat(list);
         queue = fresh.map((p) => p.id).concat(queue.filter((id) => !fresh.some((p) => p.id === id)));
-        if (Math.min(list.length, 4) !== before) build();
-        else setTimeout(swap, 1500);
+        const n = tiles.length; build();
+        if (tiles.length === n) setTimeout(swap, 1500);
         if (focusIdx >= 0) focusIdx += fresh.length;
       },
       updatePhotos(photos) {
@@ -464,11 +469,7 @@
         if (focused) { focusIdx = list.indexOf(focused); if (focusIdx < 0) closeFocus(); }
         const hit = tiles.filter((t) => gone.has(t.id));
         hit.forEach((t) => { t.id = null; t.shown = null; paintHeart(t); });
-        if (hit.length || tiles.length !== Math.min(list.length, 4)) {
-          if (tiles.length !== Math.min(list.length, 4)) { tiles.forEach((t) => { t.id = null; t.shown = null; t.open.innerHTML = ""; paintHeart(t); }); }
-          build();
-          hit.forEach((t) => { if (!t.id && t.el.isConnected) fill(t, take(t.box)); });
-        }
+        build();
       },
       stop() {
         stopped = true; clearTimeout(timer); clearTimeout(idleTimer);
