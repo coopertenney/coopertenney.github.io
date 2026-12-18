@@ -31,6 +31,19 @@ textarea{resize:vertical;min-height:44px}
 .okmsg{color:var(--ok)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .folders{display:grid;gap:14px}
+/* select mode */
+.ph .pick{position:absolute;top:8px;left:8px;z-index:3;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgb(0 0 0/.3);display:none;place-items:center;pointer-events:none}
+.selecting .ph .pick{display:grid}
+.selecting .ph .x,.selecting .ph .tag{display:none}
+.selecting .ph .img{cursor:pointer}
+.ph.sel .pick{background:var(--acc);border-color:var(--acc)}
+.ph.sel .pick::after{content:"";width:10px;height:6px;border:solid #fff;border-width:0 0 3px 3px;transform:rotate(-45deg) translate(1px,-1px)}
+.ph.sel{outline:3px solid var(--acc);outline-offset:-1px}
+.folder .all{display:none;margin-left:6px;min-height:0;padding:5px 10px;font-size:13px;font-weight:600;border-radius:8px;background:#fff}
+.selecting .folder .all{display:inline-block}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:8px;background:rgb(255 255 255/.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));font-weight:600}
+body.selecting{padding-bottom:90px}
 .folder{background:#efebe4;border-radius:16px;padding:4px 12px}
 .folder[open]{padding-bottom:12px}
 .folder summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 2px;font-weight:600;user-select:none}
@@ -84,8 +97,12 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 
     <div id="tab-photos">
       <div class="row" style="margin-bottom:12px"><span class="sub" id="photoCount"></span><span style="flex:1"></span>
-        <button id="purge" hidden>Clean up unfinished uploads</button><button id="reload">Refresh</button></div>
+        <button id="purge" hidden>Clean up unfinished uploads</button><button id="expandBtn">Expand all</button><button id="selectBtn">Select</button><button id="reload">Refresh</button></div>
       <div class="folders" id="grid"></div>
+    </div>
+    <div class="selbar" id="selbar" hidden>
+      <span id="selCount">Tap photos to select them</span><span style="flex:1"></span>
+      <button id="selCancel">Cancel</button><button class="p" id="selDelete" disabled>Delete</button>
     </div>
 
     <div id="tab-settings" hidden>
@@ -166,34 +183,42 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
     $("photoCount").textContent = `${ps.length - pend.length} photos and videos · ${ps.reduce((s, p) => s + (p.hearts || 0), 0)} hearts`;
     $("purge").hidden = !pend.length; $("purge").textContent = `Clean up unfinished uploads (${pend.length})`;
     $("grid").innerHTML = "";
-    // Folders = upload sessions: same sender, each photo within 30 minutes of the one before. Newest first.
+    // Albums = one per person per day (the day it was added, in this device's time zone). Newest first.
     const sorted = ps.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-    const groups = [];
+    const dayOf = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+    const groups = [], byKey = new Map();
     for (const p of sorted) {
-      const g = groups.at(-1), last = g && g.photos.at(-1);
-      if (g && (p.uploader || "") === g.who && new Date(last.created_at) - new Date(p.created_at) <= 30 * 60 * 1000) g.photos.push(p);
-      else groups.push({ who: p.uploader || "", photos: [p] });
+      const key = (p.uploader || "") + "|" + dayOf(p.created_at);
+      let g = byKey.get(key);
+      if (!g) { g = { key, who: p.uploader || "", photos: [] }; byKey.set(key, g); groups.push(g); }
+      g.photos.push(p);
     }
     const FOLD = "frame-admin-folders", openState = F.get(FOLD) || {};
     const gridFor = new Map();
     const FOLDER_I = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.2h7A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
     const CHEV_I = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
     groups.forEach((g, i) => {
-      const newest = new Date(g.photos[0].created_at), key = g.photos.at(-1).id;  // oldest photo's id stays put as the folder grows
+      const newest = new Date(g.photos[0].created_at), key = g.key;
       const day = newest.toLocaleDateString(undefined, { month: "short", day: "numeric", year: newest.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-      const time = newest.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       const det = document.createElement("details"); det.className = "folder";
-      det.open = key in openState ? openState[key] : i < 3;
+      det.open = key in openState ? openState[key] : false;   // albums start closed
       const n = g.photos.length;
-      det.innerHTML = `<summary>${FOLDER_I}<span>${esc(g.who || "Someone")} · ${esc(day)}, ${esc(time)}</span><span class="n">${n} ${n === 1 ? "photo" : "photos"}</span>
+      det.innerHTML = `<summary>${FOLDER_I}<span>${esc(g.who || "Someone")} · ${esc(day)}</span><span class="n">${n} ${n === 1 ? "photo" : "photos"}</span><button class="all" type="button">Select all</button>
         <span class="peek">${g.photos.slice(0, 4).map((p) => `<i style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"></i>`).join("")}</span>${CHEV_I}</summary><div class="grid"></div>`;
-      det.addEventListener("toggle", () => { const st = F.get(FOLD) || {}; st[key] = det.open; F.put(FOLD, st); });
+      det.addEventListener("toggle", () => { const st = F.get(FOLD) || {}; st[key] = det.open; F.put(FOLD, st); paintExpand(); });
       const grid = det.querySelector(".grid");
+      det.querySelector(".all").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const ids = g.photos.map((p) => p.id), every = ids.every((id) => selected.has(id));
+        for (const id of ids) every ? selected.delete(id) : selected.add(id);
+        det.open = true; paintSel();
+      });
       for (const p of g.photos) gridFor.set(p.id, grid);
       $("grid").appendChild(det);
     });
+    requestAnimationFrame(() => { paintSel(); paintExpand(); });
     for (const p of sorted) {
-      const el = document.createElement("div"); el.className = "ph" + (p.hidden ? " hidden" : "");
+      const el = document.createElement("div"); el.className = "ph" + (p.hidden ? " hidden" : ""); el.dataset.id = p.id;
       const tags = [p.kind === "video" ? "Video" : "", p.status === "pending" ? "Unfinished" : "", p.hidden ? "Hidden" : "", p.hearts ? `♥ ${p.hearts}` : ""].filter(Boolean);
       el.innerHTML = `<a class="img" target="_blank" rel="noopener" href="${esc(F.mediaUrl(p.full))}" style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"><div class="tag">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>${p.uploader ? `<span class="who">${esc(p.uploader)}</span>` : ""}</a>
         <button class="x" aria-label="Delete this photo" title="Delete">×</button>
@@ -231,10 +256,61 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
         loadPhotos();
       };
       x.onblur = disarm;
+      el.insertAdjacentHTML("afterbegin", '<span class="pick" aria-hidden="true"></span>');
+      el.querySelector(".img").addEventListener("click", (e) => {
+        if (!document.body.classList.contains("selecting")) return;   // normal mode: opens the full photo
+        e.preventDefault();
+        selected.has(p.id) ? selected.delete(p.id) : selected.add(p.id); paintSel();
+      });
       gridFor.get(p.id).appendChild(el);
     }
   }
   $("reload").onclick = loadPhotos;
+
+  // ---------------------------------------------------------------- expand / collapse every album
+  function paintExpand() {
+    const all = [...document.querySelectorAll("#grid .folder")];
+    $("expandBtn").textContent = all.length && all.every((d) => d.open) ? "Collapse all" : "Expand all";
+    $("expandBtn").hidden = !all.length;
+  }
+  $("expandBtn").onclick = () => {
+    const all = [...document.querySelectorAll("#grid .folder")], open = !all.every((d) => d.open);
+    all.forEach((d) => { d.open = open; });   // each album's "toggle" event saves its state
+  };
+
+  // ---------------------------------------------------------------- select + delete several
+  const selected = new Set();
+  function paintSel() {
+    for (const el of document.querySelectorAll("#grid .ph")) el.classList.toggle("sel", selected.has(el.dataset.id));
+    for (const det of document.querySelectorAll("#grid .folder")) {
+      const ids = [...det.querySelectorAll(".ph")].map((el) => el.dataset.id);
+      det.querySelector(".all").textContent = ids.length && ids.every((id) => selected.has(id)) ? "Unselect all" : "Select all";
+    }
+    const n = selected.size;
+    $("selCount").textContent = n ? `${n} selected` : "Tap photos to select them";
+    $("selDelete").disabled = !n; $("selDelete").textContent = n ? `Delete ${n}` : "Delete";
+  }
+  function setSelecting(on) {
+    document.body.classList.toggle("selecting", on);
+    $("selbar").hidden = !on; $("selectBtn").textContent = on ? "Done" : "Select";
+    if (!on) selected.clear();
+    paintSel();
+  }
+  $("selectBtn").onclick = () => setSelecting(!document.body.classList.contains("selecting"));
+  $("selCancel").onclick = () => setSelecting(false);
+  $("selDelete").onclick = async () => {
+    const ids = [...selected]; if (!ids.length) return;
+    if (!confirm(`Delete ${ids.length} ${ids.length === 1 ? "photo" : "photos"} for good? They'll disappear from the frame and can't be brought back.`)) return;
+    $("selDelete").disabled = true; let failed = 0;
+    for (let i = 0; i < ids.length; i++) {
+      $("selCount").textContent = `Deleting ${i + 1} of ${ids.length}…`;
+      try { const r = await F.api("delete", { pass, id: ids[i] }); if (r.ok) selected.delete(ids[i]); else failed++; }
+      catch { failed++; }
+    }
+    await loadPhotos();
+    if (failed) { paintSel(); $("selCount").textContent = `${failed} couldn't be deleted. Try again.`; $("selDelete").disabled = false; }
+    else setSelecting(false);
+  };
   $("purge").onclick = async () => {
     $("purge").disabled = true;
     try { const r = await F.api("purge", { pass }); alert(r.ok ? `Removed ${r.removed} unfinished upload(s) older than 6 hours.` : "Couldn't clean up: " + r.error); }
