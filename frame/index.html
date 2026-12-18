@@ -60,6 +60,11 @@ html,body{height:100%;margin:0;background:#111;color:#fff;font:17px/1.4 -apple-s
     history.replaceState(null, "", location.pathname + location.search);
   }
 
+  // 2. The frame is open to anyone with the address: with no saved key, use the public frame word
+  //    (the same one coopertenney.org/merrychristmas uses). If that word is ever changed, the lock screen asks.
+  const OPEN_WORD = "merrychristmas";
+  if (!F.get(CRED)) F.put(CRED, OPEN_WORD);
+
   const device = F.deviceId();
   let renderer = null, known = new Map(), polling = 0;
 
