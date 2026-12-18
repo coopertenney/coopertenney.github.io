@@ -35,12 +35,16 @@
 .c-layer.on{opacity:1}
 .c-layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%;
   animation:c-drift 32s linear both}
-@keyframes c-drift{from{transform:scale(1)}to{transform:scale(1.07)}}
-.c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(55%,170px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.62))}
+@keyframes c-drift{from{transform:scale(1)}to{transform:scale(1.03)}}
+.c-layer img.c-bg{animation:none;filter:blur(34px) brightness(.88) saturate(1.15);transform:scale(1.2)}
+.c-layer.whole.side img:not(.c-bg){-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.c-layer.whole.ends img:not(.c-bg){-webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
+.c-layer.whole img:not(.c-bg){inset:auto}
+.c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(30%,110px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.5))}
 .c-cap{position:absolute;left:clamp(14px,2.2vmin,24px);right:calc(clamp(14px,2.2vmin,24px) + 62px);bottom:clamp(12px,2vmin,22px);color:#fff;text-align:left}
 .c-text{font:400 var(--cap,22px)/1.15 "New York",ui-serif,Georgia,serif;text-shadow:0 1px 10px rgb(0 0 0/.45);
-  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.c-from{margin-top:4px;font:500 clamp(14px,1.7vmin,17px)/1.3 -apple-system,system-ui,sans-serif;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  overflow-wrap:anywhere}
+.c-from{margin-top:2px;font:500 clamp(13px,1.5vmin,15px)/1.3 -apple-system,system-ui,sans-serif;opacity:.92}
 .c-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
 .c-new{background:#9E2F2A;color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
   padding:8px 11px;border-radius:16px}
@@ -64,7 +68,7 @@
   padding:90px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));
   background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.6));color:#fff}
 .c-fcap{flex:1;min-width:0}
-.c-fcap .c-text{--cap:clamp(26px,4.4vmin,42px);-webkit-line-clamp:4}
+.c-fcap .c-text{--cap:clamp(26px,4.4vmin,42px)}
 .c-fcap .c-from{font-size:clamp(16px,2.2vmin,21px)}
 .c-btn{pointer-events:auto;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;font:600 19px -apple-system,system-ui,sans-serif}
 .c-heart{width:72px;height:72px;flex:none;padding:0;background:none;display:grid;place-items:center;transition:transform .2s}
@@ -127,7 +131,7 @@
     root.innerHTML = `<div class="c-stage" role="region" aria-label="Family photos">
       <div class="c-tiles"></div>
       <div class="c-empty" hidden>No photos yet<small>They'll show up here as the family adds them.</small></div>
-      <div class="c-hint">Tap any photo to see it big</div>
+      <div class="c-hint">Tap any photo to see it big</div><div class="c-hint c-fstip" role="status"></div>
       <div class="c-ctrls"><button class="c-ctrl c-fs" hidden></button><button class="c-ctrl c-pause" hidden aria-pressed="false"></button></div>
       <div class="c-focus" hidden role="dialog" aria-label="Photo">
         <img class="c-fbg" alt="" aria-hidden="true"><div class="c-fmedia"></div>
@@ -154,12 +158,14 @@
       queue = a.map((p) => p.id);
     }
     function onScreen() { return new Set(tiles.map((t) => t.id).filter(Boolean)); }
-    function take(pref) {
+    // How far a photo's shape is from a box's shape (0 = same shape).
+    const misfit = (p, b) => !b || !p.width || !p.height ? 0.5 : Math.abs(Math.log((p.width / p.height) / (b.w / b.h)));
+    function take(b) {
       const shown = onScreen();
       for (let pass = 0; pass < 2; pass++) {
         if (!queue.length) refill();
-        const look = queue.slice(0, 8);
-        let id = look.find((x) => !shown.has(x) && byId(x) && fits(byId(x), pref));
+        const look = queue.slice(0, 8).filter((x) => !shown.has(x) && byId(x));
+        let id = look.sort((x, y) => misfit(byId(x), b) - misfit(byId(y), b))[0];
         if (!id) id = queue.find((x) => !shown.has(x) && byId(x));
         if (id) { queue.splice(queue.indexOf(id), 1); return byId(id); }
         queue = [];
@@ -185,8 +191,8 @@
       boxes.forEach((b, i) => {
         const t = tiles[i]; t.box = b;
         Object.assign(t.el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
-        t.el.style.setProperty("--cap", (b.big ? Math.max(22, Math.min(32, b.w / 18)) : Math.max(17, Math.min(22, b.w / 14))) + "px");
-        if (!t.id) fill(t, take(b.pref));
+        if (!t.id) fill(t, take(b));
+        t.open.querySelectorAll(".c-layer").forEach((l) => { const p = byId(l.dataset.id); if (p) { place(l, p, b); fitCap(l, b); } });
       });
       empty.hidden = list.length > 0;
       pauseBtn.hidden = !list.length;
@@ -198,6 +204,40 @@
       t.heart.innerHTML = HEART(p.hearted);
       t.heart.setAttribute("aria-pressed", String(!!p.hearted));
       t.heart.setAttribute("aria-label", p.hearted ? "Remove heart" : "Heart this photo");
+    }
+    // Crop as little as possible: if filling the box would cut off more than ~15% of the photo, show it
+    // nearly whole over a soft, blurred copy of itself instead.
+    const MAX_CUT = 0.15;
+    function place(layer, p, b) {
+      const img = layer.querySelector("img:not(.c-bg)"); if (!img || !b) return;
+      const pa = p.width && p.height ? p.width / p.height : 0, ba = b.w / b.h;
+      const cut = pa ? 1 - Math.min(pa / ba, ba / pa) : 0;
+      let bg = layer.querySelector(".c-bg");
+      if (cut <= MAX_CUT) {
+        layer.classList.remove("whole", "side", "ends"); if (bg) bg.remove();
+        Object.assign(img.style, { left: "", top: "", width: "", height: "" });
+        img.style.objectPosition = isTall(p) ? "50% 30%" : "50% 40%";
+        return;
+      }
+      if (!bg) { bg = new Image(); bg.className = "c-bg"; bg.alt = ""; bg.draggable = false; bg.src = img.src; layer.insertBefore(bg, img); }
+      layer.classList.add("whole");
+      layer.classList.toggle("side", pa <= ba);   // blurred strips left and right: fade those edges
+      layer.classList.toggle("ends", pa > ba);    // strips above and below
+      const k = 1 / (1 - MAX_CUT);           // grow past "whole" by the crop we allow
+      let w, h;
+      if (pa > ba) { w = 100 * k; h = Math.min(100, (ba / pa) * 100 * k); }
+      else { h = 100 * k; w = Math.min(100, (pa / ba) * 100 * k); }
+      Object.assign(img.style, { width: w + "%", height: h + "%", left: (100 - w) / 2 + "%", top: (100 - h) / 2 + "%" });
+      img.style.objectPosition = isTall(p) ? "50% 30%" : "50% 45%";
+    }
+    // Caption size follows the tile and the caption: short captions on big tiles get big type,
+    // long ones shrink (down to a floor) to stay within two lines.
+    function fitCap(layer, b) {
+      const el = layer.querySelector(".c-cap .c-text"); if (!el || el.hidden || !b) return;
+      const max = Math.round(Math.max(17, Math.min(b.big ? 34 : 24, b.w / 15))), min = b.big ? 16 : 14;
+      let size = max;
+      for (; size > min; size--) { el.style.fontSize = size + "px"; if (el.offsetHeight <= size * 1.15 * 2 + 2) break; }
+      el.style.fontSize = size + "px";
     }
     function paintLayer(layer, p) {
       layer.querySelector(".c-text").textContent = p.caption || "";
@@ -212,18 +252,18 @@
       t.open.setAttribute("aria-label", "See bigger: " + (p.caption || (p.uploader ? "photo from " + p.uploader : "photo")));
       const layer = document.createElement("div"); layer.className = "c-layer";
       const img = new Image(); img.alt = ""; img.decoding = "async"; img.draggable = false; img.src = still(p);
-      if (isTall(p)) img.style.objectPosition = "50% 30%";
       layer.append(img);
       layer.insertAdjacentHTML("beforeend", (p.kind === "video" ? `<div class="c-play">${PLAY}</div>` : "") +
         '<div class="c-scrim"></div><div class="c-cap"><div class="c-text"></div><div class="c-from"></div></div><div class="c-badges"></div>');
       layer.dataset.id = p.id;
       paintLayer(layer, p);
       try { await img.decode(); } catch {
-        if (t.id === p.id && !stopped) { t.id = null; setTimeout(() => fill(t, take(t.box && t.box.pref)), 1500); }
+        if (t.id === p.id && !stopped) { t.id = null; setTimeout(() => fill(t, take(t.box)), 1500); }
         return;
       }
       if (t.id !== p.id || stopped) return;
-      t.open.appendChild(layer);
+      place(layer, p, t.box);
+      t.open.appendChild(layer); fitCap(layer, t.box);
       t.shown = p.id; paintHeart(t);
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("on")));
       const old = [...t.open.querySelectorAll(".c-layer")].filter((l) => l !== layer);
@@ -235,7 +275,7 @@
       if (paused || focusIdx >= 0 || list.length <= tiles.length) return;
       // Oldest tile first, so every spot gets fresh photos in turn.
       const t = tiles.slice().sort((a, b) => a.at - b.at)[0];
-      if (t) fill(t, take(t.box && t.box.pref));
+      if (t) fill(t, take(t.box));
     }
     function tick() {
       clearTimeout(timer);
@@ -267,13 +307,23 @@
       fsBtn.title = isFS() ? "Exit full screen" : "Full screen";
     }
     fsBtn.hidden = !reqFS || standalone;
+    // If the browser refuses (some do, e.g. while a tab is being remote-controlled), say how to do it by hand.
+    const fsTip = $(".c-fstip"); let tipT = 0;
+    function refused() {
+      const mac = /Mac/.test(navigator.platform) && !("ontouchend" in document);
+      fsTip.textContent = mac ? "Press Control + Command + F for full screen" : "Full screen isn't available here";
+      fsTip.classList.add("show"); clearTimeout(tipT); tipT = setTimeout(() => fsTip.classList.remove("show"), 4000);
+    }
     fsBtn.addEventListener("click", () => {
       fsBtn.blur();
+      const leaving = isFS();
       try {
-        const p = isFS() ? exitFS.call(document) : reqFS.call(docEl);
-        if (p && p.catch) p.catch(() => {});
-      } catch {}
+        const p = leaving ? exitFS.call(document) : reqFS.call(docEl);
+        if (p && p.catch) p.catch(() => { if (!leaving) refused(); });
+      } catch { if (!leaving) refused(); }
     });
+    document.addEventListener("fullscreenerror", refused);
+    document.addEventListener("webkitfullscreenerror", refused);
     document.addEventListener("fullscreenchange", paintFS);
     document.addEventListener("webkitfullscreenchange", paintFS);
     paintFS();
@@ -359,7 +409,7 @@
 
     function repaintTiles() {
       for (const t of tiles) {
-        for (const l of t.open.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) paintLayer(l, p); }
+        for (const l of t.open.querySelectorAll(".c-layer")) { const p = byId(l.dataset.id); if (p) { paintLayer(l, p); fitCap(l, t.box); } }
         paintHeart(t);
       }
     }
@@ -417,7 +467,7 @@
         if (hit.length || tiles.length !== Math.min(list.length, 4)) {
           if (tiles.length !== Math.min(list.length, 4)) { tiles.forEach((t) => { t.id = null; t.shown = null; t.open.innerHTML = ""; paintHeart(t); }); }
           build();
-          hit.forEach((t) => { if (!t.id && t.el.isConnected) fill(t, take(t.box && t.box.pref)); });
+          hit.forEach((t) => { if (!t.id && t.el.isConnected) fill(t, take(t.box)); });
         }
       },
       stop() {
