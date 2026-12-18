@@ -30,7 +30,17 @@ textarea{resize:vertical;min-height:44px}
 .err{color:#b3261e;min-height:1.4em}
 .okmsg{color:var(--ok)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.ph{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid}
+.ph{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;position:relative}
+.ph .who{position:absolute;left:8px;bottom:8px;background:rgb(0 0 0/.58);color:#fff;font-size:13px;font-weight:600;border-radius:7px;padding:3px 8px;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .x{position:absolute;top:8px;right:8px;z-index:2;min-height:0;width:30px;height:30px;padding:0;border-radius:15px;background:rgb(0 0 0/.55);color:#fff;
+  font-size:19px;line-height:30px;text-align:center;transition:background .15s,width .15s}
+.ph .x:hover{background:rgb(0 0 0/.8)}
+.ph .x.arm{width:auto;padding:0 12px;background:var(--acc);font-size:14px;font-weight:600}
+.ph .cap{position:relative}
+.ph .cap textarea{display:block}
+.ph .state{position:absolute;right:8px;bottom:6px;font-size:12px;color:var(--ok);opacity:0;transition:opacity .3s;pointer-events:none}
+.ph .state.show{opacity:1}
+.ph .state.bad{color:#b3261e}
 .ph .img{aspect-ratio:4/3;background:#ddd center/cover no-repeat;position:relative}
 .ph .tag{position:absolute;left:8px;top:8px;display:flex;gap:4px}
 .ph .tag span{background:rgb(0 0 0/.65);color:#fff;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px}
@@ -139,27 +149,48 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
   async function loadPhotos() {
     const r = await admin("list"); if (!r.ok) return;
     const ps = r.photos, pend = ps.filter((p) => p.status === "pending");
-    $("photoCount").textContent = `${ps.length - pend.length} photos and videos · ${ps.filter((p) => p.hidden).length} hidden · ${ps.reduce((s, p) => s + (p.hearts || 0), 0)} hearts`;
+    $("photoCount").textContent = `${ps.length - pend.length} photos and videos · ${ps.reduce((s, p) => s + (p.hearts || 0), 0)} hearts`;
     $("purge").hidden = !pend.length; $("purge").textContent = `Clean up unfinished uploads (${pend.length})`;
     $("grid").innerHTML = "";
     for (const p of ps) {
       const el = document.createElement("div"); el.className = "ph" + (p.hidden ? " hidden" : "");
       const tags = [p.kind === "video" ? "Video" : "", p.status === "pending" ? "Unfinished" : "", p.hidden ? "Hidden" : "", p.hearts ? `♥ ${p.hearts}` : ""].filter(Boolean);
-      el.innerHTML = `<a class="img" target="_blank" rel="noopener" href="${esc(F.mediaUrl(p.full))}" style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"><div class="tag">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div></a>
-        <div class="in"><textarea rows="2" placeholder="Caption">${esc(p.caption)}</textarea>
-        <div class="sub">${p.uploader ? "from " + esc(p.uploader) + " · " : ""}${esc(when(p.created_at))}${p.taken_at ? " · taken " + esc(new Date(p.taken_at).toLocaleDateString()) : ""}${p.heart_times ? "<br>♥ " + p.heart_times.map((t) => esc(when(t))).join(", ") : ""}</div>
-        <div class="row"><button class="save" hidden>Save caption</button><button class="hide">${p.hidden ? "Show" : "Hide"}</button><button class="del danger">Delete</button></div></div>`;
-      const ta = el.querySelector("textarea"), save = el.querySelector(".save");
-      ta.oninput = () => { save.hidden = ta.value.trim() === (p.caption || ""); };
-      save.onclick = async () => { save.disabled = true; const r = await admin("caption", { id: p.id, caption: ta.value }); save.disabled = false; if (r.ok) { p.caption = ta.value.trim(); save.hidden = true; } };
-      el.querySelector(".hide").onclick = async () => { await admin("hide", { id: p.id, hidden: !p.hidden }); loadPhotos(); };
-      el.querySelector(".del").onclick = async (e) => {
-        if (!confirm("Delete this for good? It will disappear from the frame and can't be brought back.")) return;
-        e.target.disabled = true;
-        try { const r = await F.api("delete", { pass, id: p.id }); if (!r.ok) alert("Couldn't delete: " + (r.error || "error")); }
-        catch (err) { alert("Couldn't delete. Check your connection."); }
+      el.innerHTML = `<a class="img" target="_blank" rel="noopener" href="${esc(F.mediaUrl(p.full))}" style="background-image:url('${esc(F.mediaUrl(p.thumb))}')"><div class="tag">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>${p.uploader ? `<span class="who">${esc(p.uploader)}</span>` : ""}</a>
+        <button class="x" aria-label="Delete this photo" title="Delete">×</button>
+        <div class="in"><div class="cap"><textarea rows="2" placeholder="Add a caption" aria-label="Caption">${esc(p.caption)}</textarea><span class="state" aria-live="polite"></span></div></div>`;
+      // Captions save on their own: shortly after typing stops, and when the box loses focus.
+      const ta = el.querySelector("textarea"), state = el.querySelector(".state");
+      let saved = p.caption || "", t = 0, busy = false;
+      const flash = (text, bad) => { state.textContent = text; state.classList.toggle("bad", !!bad); state.classList.add("show"); clearTimeout(state._t); if (!bad) state._t = setTimeout(() => state.classList.remove("show"), 1500); };
+      async function saveCap() {
+        clearTimeout(t);
+        const v = ta.value.trim();
+        if (v === saved || busy) return;
+        busy = true;
+        try {
+          const r = await admin("caption", { id: p.id, caption: v });
+          if (r && r.ok) { saved = v; p.caption = v; flash("Saved"); } else flash("Not saved", true);
+        } catch { flash("Not saved: offline", true); }
+        busy = false;
+        if (ta.value.trim() !== saved) t = setTimeout(saveCap, 800);
+      }
+      ta.oninput = () => { clearTimeout(t); t = setTimeout(saveCap, 800); };
+      ta.onblur = saveCap;
+      // Small × in the corner; first click asks, second click deletes.
+      const x = el.querySelector(".x");
+      let armT = 0;
+      const disarm = () => { clearTimeout(armT); x.classList.remove("arm"); x.textContent = "×"; x.setAttribute("aria-label", "Delete this photo"); };
+      x.onclick = async () => {
+        if (!x.classList.contains("arm")) {
+          x.classList.add("arm"); x.textContent = "Delete?"; x.setAttribute("aria-label", "Click again to delete for good");
+          armT = setTimeout(disarm, 3000); return;
+        }
+        clearTimeout(armT); x.disabled = true; x.textContent = "Deleting…";
+        try { const r = await F.api("delete", { pass, id: p.id }); if (!r.ok) { x.disabled = false; disarm(); flash("Couldn't delete", true); return; } }
+        catch { x.disabled = false; disarm(); flash("Couldn't delete: offline", true); return; }
         loadPhotos();
       };
+      x.onblur = disarm;
       $("grid").appendChild(el);
     }
   }
