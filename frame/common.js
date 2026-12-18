@@ -4,10 +4,10 @@
 // one of them checks the frame key or a passcode on the server.
 (function () {
   const PROD = { url: "https://riqalijyhcgwancvcjci.supabase.co", key: "sb_publishable_s_9j1dfybmJ5nvOx9mOPrA_CvAEsEWs" };
-  // On localhost the pages use the local mock backend (~/dev/tools/frame-app/test) unless told otherwise:
-  //   localStorage["frame-dev-sb"] = "prod" to hit the real project, or a URL for another mock.
+  // Pages use the real project everywhere, localhost included. To test against the local mock backend
+  // (~/dev/tools/frame-app/test), set localStorage["frame-dev-sb"] = "http://localhost:54321" on localhost.
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const devPick = local ? (localStorage.getItem("frame-dev-sb") || "http://localhost:54321") : "prod";
+  const devPick = local ? (localStorage.getItem("frame-dev-sb") || "prod") : "prod";
   const SB = devPick === "prod" ? PROD : { url: devPick, key: "dev" };
   const BUCKET = "frame_media";
 
