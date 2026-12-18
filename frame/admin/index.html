@@ -374,12 +374,12 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
     $("rEmail").value = $("rName").value = ""; loadSettings();
   });
   // ---------------------------------------------------------------- family invite
-  const invMessage = (link) => `🎄 Christmas surprise! We made Moose and Dude a digital photo frame, and you're invited to help fill it.
+  const invMessage = (link) => `Moose and Dude have a digital photo frame, and you're invited to help fill it.
 
 Tap here to add photos straight from your phone (no app or account needed):
 ${link}
 
-Add a caption if you like. Every time something new arrives, they get a sweet little note ❤️`;
+Add a caption if you like. Every time something new arrives, they get a little note.`;
   async function invitePicture() {
     const img = new Image(); img.src = "../email/polaroids.png"; await img.decode();
     const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
