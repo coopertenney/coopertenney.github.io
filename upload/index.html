@@ -59,6 +59,34 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
   border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .dock .in{max-width:560px;margin:0 auto;display:grid;gap:8px}
 .dock .msg{text-align:center;font-size:16px;color:var(--sub)}
+/* Caption step-through: one photo at a time, big, with its caption (like posting several photos on Instagram) */
+.cmp{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.cmp>*{width:100%;max-width:640px;margin-left:auto;margin-right:auto}
+.cmp header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:48px}
+.cmp header .link{justify-self:start;text-decoration:none;font-size:18px}
+.cmp header span{font-weight:600;color:var(--sub);font-size:17px}
+.cmp-stage{position:relative;min-height:0;height:100%;margin:6px auto 8px;touch-action:pan-y;overflow:hidden}
+.cmp-media{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.cmp-media img,.cmp-media video{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 8px 28px rgb(0 0 0/.18);display:block;object-fit:contain;background:#e9e2d7}
+.cmp-media .wait{display:flex;align-items:center;gap:10px;color:var(--sub)}
+.cmp-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;border-radius:22px;background:rgb(255 255 255/.92);
+  box-shadow:0 2px 10px rgb(0 0 0/.18);display:grid;place-items:center;color:var(--ink)}
+.cmp-nav svg{width:22px;height:22px}
+.cmp-nav.prev{left:8px}.cmp-nav.next{right:8px}
+.cmp-dots{display:flex;justify-content:center;gap:6px;min-height:8px;margin:4px auto 12px}
+.cmp-dots i{width:7px;height:7px;border-radius:50%;background:#d6ccbe;transition:background .2s,transform .2s}
+.cmp-dots i.on{background:var(--acc);transform:scale(1.25)}
+.cmp textarea{font:inherit;font-size:19px;width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);resize:none}
+.cmp textarea:focus{outline:none;border-color:var(--acc)}
+.cmp-strip{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none}
+.cmp-strip button{flex:none;width:54px;height:54px;min-height:0;padding:0;border-radius:9px;background:#e9e2d7 center/cover no-repeat;border:3px solid transparent;opacity:.75}
+.cmp-strip button.on{border-color:var(--acc);opacity:1}
+.cmp-strip button.cap::after{content:"";display:block;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid var(--acc);margin:auto 3px 3px auto}
+.cmp-strip button.cap{display:flex}
+.cmp-foot{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:8px}
+.cmp-foot .secondary{padding:14px 18px}
+.thumb{cursor:pointer}
 [hidden]{display:none!important}
 .spin{width:18px;height:18px;border:3px solid #e3d9cc;border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;flex:none}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -117,6 +145,19 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
     <div class="msg" id="dockMsg"></div>
     <button class="primary" id="send" type="button">Send</button>
   </div>
+</div>
+
+<div class="cmp" id="cmp" hidden role="dialog" aria-modal="true" aria-label="Add captions">
+  <header><button class="link" id="cmpClose" type="button">‹ All photos</button><span id="cmpCount"></span><span></span></header>
+  <div class="cmp-stage" id="cmpStage">
+    <div class="cmp-media" id="cmpMedia"></div>
+    <button class="cmp-nav prev" id="cmpPrev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="cmp-nav next" id="cmpNextArrow" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <div class="cmp-dots" id="cmpDots" aria-hidden="true"></div>
+  <textarea id="cmpCap" rows="2" maxlength="300" placeholder="Write a caption… (optional)" enterkeyhint="next" aria-label="Caption for this photo"></textarea>
+  <div class="cmp-strip" id="cmpStrip"></div>
+  <div class="cmp-foot"><button class="secondary" id="cmpRemove" type="button">Remove</button><button class="primary" id="cmpNext" type="button">Next</button></div>
 </div>
 
 <script src="/frame/common.js?v=2"></script>
@@ -198,6 +239,7 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
     cap.addEventListener("change", () => { if (it.prep) save(it); });
     it.caption = () => cap.value.trim();
     el.querySelector(".remove").addEventListener("click", () => removeItem(it));
+    el.querySelector(".thumb").addEventListener("click", () => { const i = cmpList().indexOf(it); if (i >= 0) openCmp(i); });
     el.querySelector(".retry").addEventListener("click", () => { it.tries = 0; it.wanted = true; set(it, it.prep ? "queued" : "preparing"); if (!it.prep) prepQueue.push(it), runPrep(); pump(); });
     if (kind === "video") el.querySelector(".thumb").innerHTML = '<span class="vid">Video</span>';
     if (prep && prep.thumb) showThumb(it, prep.thumb);
@@ -208,6 +250,7 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
     const t = it.el.querySelector(".thumb");
     if (it.thumbUrl) URL.revokeObjectURL(it.thumbUrl);
     it.thumbUrl = URL.createObjectURL(blob); t.style.backgroundImage = `url("${it.thumbUrl}")`;
+    cmpRefresh(it);
   }
   const LABEL = {
     preparing: ["wait", "Getting it ready…"], ready: ["wait", "Ready to send"], queued: ["wait", "Waiting to send…"],
@@ -287,14 +330,112 @@ body.dragging::after{content:"Drop photos to add them";position:fixed;inset:12px
   function addFiles(files) {
     if (!files.length) return;
     if (items.length && items.every((i) => i.status === "done")) { for (const i of items) i.el.remove(); items = []; }
+    let firstLid = null;
     for (const f of files) {
       const kind = isVideo(f) ? "video" : "photo";
       const it = makeItem({ file: f, name: f.name || (kind === "video" ? "Video" : "Photo"), kind });
+      if (!firstLid) firstLid = it.lid;
       set(it, "preparing"); prepQueue.push(it);
       idb.put(record(it));      // a light record, so a closed page can say which ones never got sent
     }
     runPrep(); refreshDock();
+    const list = cmpList(), first = list.findIndex((i) => i.lid === firstLid);
+    if (first >= 0) openCmp(first);
   }
+
+  // ---------------------------------------------------------------- caption step-through
+  const cmpList = () => items.filter((i) => !i.removed && !i.wanted && !["uploading", "saving", "done"].includes(i.status));
+  let cmpIdx = -1, cmpUrl = null, cmpShown = null;
+  const capOf = (it) => it.el.querySelector("input");
+  function openCmp(i) {
+    $("cmp").hidden = false; document.body.style.overflow = "hidden";
+    showCmp(i);
+  }
+  function closeCmp() {
+    $("cmp").hidden = true; document.body.style.overflow = ""; cmpIdx = -1; cmpShown = null;
+    if (cmpUrl) { URL.revokeObjectURL(cmpUrl); cmpUrl = null; }
+    $("cmpMedia").innerHTML = "";
+  }
+  function previewOf(it) {
+    if (it.kind === "video") return it.file ? { tag: "video", blob: it.file } : it.prep && it.prep.poster ? { tag: "img", blob: it.prep.poster } : null;
+    if (it.prep && it.prep.full) return { tag: "img", blob: it.prep.full };
+    if (it.file && !isHeic(it.file)) return { tag: "img", blob: it.file };
+    return null;                                            // HEIC on a browser that can't show it: wait for the converted copy
+  }
+  function paintMedia(it) {
+    const src = previewOf(it), box = $("cmpMedia");
+    const key = src ? src.blob : null;
+    if (cmpShown && cmpShown.it === it && cmpShown.key === key) return;
+    cmpShown = { it, key };
+    if (cmpUrl) { URL.revokeObjectURL(cmpUrl); cmpUrl = null; }
+    if (!src) { box.innerHTML = '<div class="wait"><span class="spin"></span> Getting it ready…</div>'; return; }
+    cmpUrl = URL.createObjectURL(src.blob);
+    const el = document.createElement(src.tag); el.src = cmpUrl;
+    if (src.tag === "video") { el.muted = true; el.playsInline = true; el.loop = true; el.autoplay = true; el.setAttribute("playsinline", ""); }
+    else el.alt = "";
+    box.replaceChildren(el);
+  }
+  function showCmp(i) {
+    const list = cmpList();
+    if (!list.length) return closeCmp();
+    cmpIdx = Math.max(0, Math.min(i, list.length - 1));
+    const it = list[cmpIdx], n = list.length;
+    $("cmpCount").textContent = n > 1 ? `${cmpIdx + 1} of ${n}` : "";
+    paintMedia(it);
+    $("cmpCap").value = capOf(it).value;
+    $("cmpPrev").hidden = cmpIdx === 0; $("cmpNextArrow").hidden = cmpIdx === n - 1;
+    $("cmpDots").innerHTML = n > 1 && n <= 20 ? list.map((_, k) => `<i class="${k === cmpIdx ? "on" : ""}"></i>`).join("") : "";
+    $("cmpStrip").hidden = n < 2;
+    $("cmpStrip").replaceChildren(...list.map((x, k) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = (k === cmpIdx ? "on" : "") + (capOf(x).value.trim() ? " cap" : "");
+      b.setAttribute("aria-label", `Photo ${k + 1}`); if (x.thumbUrl) b.style.backgroundImage = `url("${x.thumbUrl}")`;
+      b.onclick = () => showCmp(k); return b;
+    }));
+    const on = $("cmpStrip").children[cmpIdx]; if (on) on.scrollIntoView({ block: "nearest", inline: "center" });
+    $("cmpNext").textContent = cmpIdx === n - 1 ? "Send " + describe(list) : "Next";
+  }
+  function cmpRefresh(it) {
+    if (cmpIdx < 0) return;
+    const list = cmpList(), k = list.indexOf(it);
+    if (k < 0) return;
+    const b = $("cmpStrip").children[k]; if (b && it.thumbUrl) b.style.backgroundImage = `url("${it.thumbUrl}")`;
+    if (k === cmpIdx) paintMedia(it);
+  }
+  $("cmpCap").addEventListener("input", () => {
+    const it = cmpList()[cmpIdx]; if (!it) return;
+    capOf(it).value = $("cmpCap").value;
+    if (it.prep) save(it);
+    const b = $("cmpStrip").children[cmpIdx]; if (b) b.classList.toggle("cap", !!$("cmpCap").value.trim());
+  });
+  function cmpNext() {
+    const n = cmpList().length;
+    if (cmpIdx < n - 1) return showCmp(cmpIdx + 1);
+    closeCmp(); if (!$("send").hidden) $("send").click();
+  }
+  $("cmpCap").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); cmpNext(); } });
+  $("cmpNext").addEventListener("click", cmpNext);
+  $("cmpNextArrow").addEventListener("click", () => showCmp(cmpIdx + 1));
+  $("cmpPrev").addEventListener("click", () => showCmp(cmpIdx - 1));
+  $("cmpClose").addEventListener("click", closeCmp);
+  $("cmpRemove").addEventListener("click", () => {
+    const it = cmpList()[cmpIdx]; if (!it) return;
+    const at = cmpIdx; removeItem(it); cmpShown = null;
+    if (cmpList().length) showCmp(at); else closeCmp();
+  });
+  addEventListener("keydown", (e) => {
+    if (cmpIdx < 0) return;
+    if (e.key === "Escape") closeCmp();
+    else if (e.target !== $("cmpCap") && e.key === "ArrowRight") showCmp(cmpIdx + 1);
+    else if (e.target !== $("cmpCap") && e.key === "ArrowLeft") showCmp(cmpIdx - 1);
+  });
+  // swipe between photos
+  let sx = null, sy = 0;
+  $("cmpStage").addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; });
+  $("cmpStage").addEventListener("pointerup", (e) => {
+    if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showCmp(cmpIdx + (dx < 0 ? 1 : -1));
+  });
 
   const isVideo = (f) => (f.type || "").startsWith("video/") || /\.(mov|mp4|m4v|qt)$/i.test(f.name || "");
   const isHeic = (f) => /hei[cf]/i.test(f.type || "") || /\.hei[cf]$/i.test(f.name || "");
