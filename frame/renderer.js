@@ -13,6 +13,10 @@
 (function () {
   const CSS = `
 .c-stage{position:absolute;inset:0;overflow:hidden;overflow:clip;background:#F5EFE6;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* A thin wooden picture frame around everything, with a soft shadow where the "glass" meets the wood */
+.c-stage{border:clamp(8px,1.3vmin,14px) solid #7a5634;
+  border-image:linear-gradient(135deg,#6b4729 0%,#a37a50 22%,#7d5838 45%,#b08658 68%,#6e4a2b 100%) 1;
+  box-shadow:inset 0 0 0 1px rgb(255 240 220/.35),inset 0 3px 10px rgb(40 25 10/.35),inset 0 -1px 6px rgb(40 25 10/.2)}
 .c-tile{position:absolute;overflow:hidden;border-radius:14px;background:#DDD2C4;
   transition:left .9s ease,top .9s ease,width .9s ease,height .9s ease;-webkit-tap-highlight-color:transparent}
 .c-open{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:none;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
