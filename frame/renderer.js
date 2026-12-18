@@ -20,6 +20,9 @@
   cursor:pointer;outline:none;transition:transform .2s;-webkit-tap-highlight-color:transparent}
 .c-theart svg{width:30px;height:30px;filter:drop-shadow(0 1px 3px rgb(0 0 0/.55))}
 .c-theart svg path{transition:fill .2s,stroke .2s}
+.c-tile.narrow .c-theart{width:40px;height:40px;right:4px;bottom:4px}.c-tile.narrow .c-theart svg{width:24px;height:24px}
+.c-tile.narrow .c-cap{left:12px;right:44px;bottom:10px}.c-tile.narrow .c-when{display:none}
+.c-from{white-space:nowrap}.c-text{text-wrap:balance}
 @media (hover:hover){.c-theart:hover{transform:scale(1.15)}.c-theart:not(.on):hover svg path{fill:rgb(255 255 255/.4)}}
 .c-theart:active{transform:scale(.9)}
 .c-theart[hidden],.c-ctrl[hidden]{display:none}
@@ -36,9 +39,10 @@
 .c-layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%;
   animation:c-drift 32s linear both}
 @keyframes c-drift{from{transform:scale(1)}to{transform:scale(1.03)}}
-.c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(30%,110px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.5))}
+.c-layer.out .c-cap,.c-layer.out .c-scrim,.c-layer.out .c-badges{opacity:0;transition:opacity .25s}
+.c-scrim{position:absolute;left:0;right:0;bottom:0;height:min(36%,130px);background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.58))}
 .c-cap{position:absolute;left:clamp(14px,2.2vmin,24px);right:calc(clamp(14px,2.2vmin,24px) + 62px);bottom:clamp(12px,2vmin,22px);color:#fff;text-align:left}
-.c-text{font:400 var(--cap,22px)/1.15 "New York",ui-serif,Georgia,serif;text-shadow:0 1px 10px rgb(0 0 0/.45);
+.c-text{white-space:nowrap;font:400 var(--cap,22px)/1.15 "New York",ui-serif,Georgia,serif;text-shadow:0 1px 10px rgb(0 0 0/.45);
   overflow-wrap:anywhere}
 .c-from{margin-top:2px;font:500 clamp(13px,1.5vmin,15px)/1.3 -apple-system,system-ui,sans-serif;opacity:.92}
 .c-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
@@ -64,7 +68,7 @@
   padding:90px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));
   background:linear-gradient(rgb(0 0 0/0),rgb(0 0 0/.6));color:#fff}
 .c-fcap{flex:1;min-width:0}
-.c-fcap .c-text{--cap:clamp(26px,4.4vmin,42px)}
+.c-fcap .c-text{--cap:clamp(26px,4.4vmin,42px);white-space:normal}
 .c-fcap .c-from{font-size:clamp(16px,2.2vmin,21px)}
 .c-btn{pointer-events:auto;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;font:600 19px -apple-system,system-ui,sans-serif}
 .c-heart{width:72px;height:72px;flex:none;padding:0;background:none;display:grid;place-items:center;transition:transform .2s}
@@ -216,6 +220,7 @@
       boxes.forEach((b, i) => {
         const t = tiles[i]; t.box = b;
         Object.assign(t.el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+        t.el.classList.toggle("narrow", b.w < 320);
         if (t.id && byId(t.id) && misfit(byId(t.id), b) >= GOOD) { t.id = null; }
         if (!t.id) fill(t, take(b));
         t.open.querySelectorAll(".c-layer").forEach((l) => { const p = byId(l.dataset.id); if (p) fitCap(l, b); });
@@ -238,15 +243,21 @@
     // long ones shrink (down to a floor) to stay within two lines.
     function fitCap(layer, b) {
       const el = layer.querySelector(".c-cap .c-text"); if (!el || el.hidden || !b) return;
-      const max = Math.round(Math.max(17, Math.min(b.big ? 34 : 24, b.w / 15))), min = b.big ? 16 : 14;
-      let size = max;
-      for (; size > min; size--) { el.style.fontSize = size + "px"; if (el.offsetHeight <= size * 1.15 * 2 + 2) break; }
-      el.style.fontSize = size + "px";
+      const max = Math.round(Math.max(16, Math.min(b.big ? 28 : 21, b.w / 13))), min = 14;
+      // One line if it fits without getting much smaller; otherwise two lines at the largest size that fits.
+      // Never "…": a very long caption just wraps onto more lines at the smallest size.
+      const fit = (size, oneLine) => { el.style.fontSize = size + "px"; el.style.whiteSpace = oneLine ? "nowrap" : "normal";
+        return oneLine ? el.scrollWidth <= el.clientWidth + 1 : el.offsetHeight <= size * 1.15 * 2 + 2; };
+      const floor1 = Math.max(min, Math.round(max * 0.78));
+      for (let size = max; size >= floor1; size--) if (fit(size, true)) return;
+      for (let size = max; size > min; size--) if (fit(size, false)) return;
+      fit(min, false);
     }
     function paintLayer(layer, p) {
       layer.querySelector(".c-text").textContent = p.caption || "";
       layer.querySelector(".c-text").hidden = !p.caption;
-      layer.querySelector(".c-from").textContent = [p.uploader && "From " + p.uploader, when(p)].filter(Boolean).join(" · ");
+      const from = layer.querySelector(".c-from"); from.textContent = p.uploader ? "From " + p.uploader : "";
+      const w = document.createElement("span"); w.className = "c-when"; w.textContent = (p.uploader ? " · " : "") + when(p); from.append(w);
       const badges = layer.querySelector(".c-badges");
       badges.innerHTML = seen.has(p.id) ? "" : '<span class="c-new">New</span>';
     }
@@ -271,6 +282,7 @@
       t.shown = p.id; paintHeart(t);
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("on")));
       const old = [...t.open.querySelectorAll(".c-layer")].filter((l) => l !== layer);
+      old.forEach((l) => l.classList.add("out"));
       setTimeout(() => old.forEach((l) => l.remove()), 1800);
       // Counts as seen once it has been on screen for a while.
       setTimeout(() => { if (t.id === p.id && !seen.has(p.id)) { seen.add(p.id); save(SEEN, [...seen].slice(-2000)); } }, 20000);

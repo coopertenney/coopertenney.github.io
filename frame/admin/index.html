@@ -93,7 +93,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
       </div>
       <div class="card">
         <h2>Email list</h2>
-        <p class="sub">Who gets "new photos" emails. Emails go out once uploads have been quiet for 20 minutes, at most twice a day.</p>
+        <p class="sub">Who gets "new photos" emails. Click an address or name to change it. Emails go out once uploads have been quiet for 20 minutes, at most twice a day.</p>
         <table id="recips"></table>
         <form id="addRecip" class="row" style="margin-top:8px" autocomplete="off">
           <input id="rEmail" type="email" placeholder="email@example.com"><input id="rName" placeholder="Name (optional)" style="max-width:200px"><button class="p" type="submit">Add</button>
@@ -212,10 +212,23 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
     if (rc.ok) {
       $("recips").innerHTML = rc.recipients.length ? "" : '<tr><td class="sub">Nobody yet.</td></tr>';
       for (const r of rc.recipients) {
+        // Each row edits in place: changes save when you leave the box or press Return.
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${esc(r.email)}</td><td>${esc(r.name || "")}</td><td><label class="row" style="flex-wrap:nowrap"><input type="checkbox" ${r.active ? "checked" : ""} style="width:auto"> on</label></td><td><button class="danger">Remove</button></td>`;
-        tr.querySelector("input").onchange = (e) => admin("recipient_active", { email: r.email, active: e.target.checked });
-        tr.querySelector("button").onclick = async () => { if (confirm(`Stop emailing ${r.email}?`)) { await admin("recipient_remove", { email: r.email }); loadSettings(); } };
+        tr.innerHTML = `<td><input class="re" type="email" aria-label="Email" value="${esc(r.email)}"></td><td><input class="rn" aria-label="Name" placeholder="Name" value="${esc(r.name || "")}"></td>
+          <td><label class="row" style="flex-wrap:nowrap" title="Gets emails when this is on"><input class="ra" type="checkbox" ${r.active ? "checked" : ""} style="width:auto"> on</label></td>
+          <td style="white-space:nowrap"><span class="rs sub"></span> <button class="rx" aria-label="Remove ${esc(r.email)}" title="Remove" style="min-height:0;width:30px;height:30px;padding:0;border-radius:15px">×</button></td>`;
+        const em = tr.querySelector(".re"), nm = tr.querySelector(".rn"), st = tr.querySelector(".rs");
+        let cur = { email: r.email, name: r.name || "" };
+        async function saveRow() {
+          const next = { email: em.value.trim().toLowerCase(), name: nm.value.trim() };
+          if (next.email === cur.email && next.name === cur.name) return;
+          const res = await admin("recipient_edit", { email: cur.email, new_email: next.email, name: next.name });
+          if (res.ok) { cur = next; em.value = next.email; st.textContent = "Saved"; st.style.color = "var(--ok)"; setTimeout(() => st.textContent = "", 1500); }
+          else { st.textContent = res.error === "bad_email" ? "Not an email" : res.error === "duplicate" ? "Already on the list" : "Not saved"; st.style.color = "#b3261e"; }
+        }
+        for (const i of [em, nm]) { i.addEventListener("blur", saveRow); i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); i.blur(); } }); }
+        tr.querySelector(".ra").onchange = (e) => admin("recipient_active", { email: cur.email, active: e.target.checked });
+        tr.querySelector(".rx").onclick = async () => { if (confirm(`Stop emailing ${cur.email}?`)) { await admin("recipient_remove", { email: cur.email }); loadSettings(); } };
         $("recips").appendChild(tr);
       }
     }
