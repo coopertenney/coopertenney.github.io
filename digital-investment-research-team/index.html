@@ -80,7 +80,7 @@ select{font:500 14px var(--sans);padding:6px 10px;border:1px solid var(--rule);b
 <script type="module">
 const CFG = window.DIRT_CONFIG || {};
 const ANALYST = {tech:"Technology", hc:"Healthcare", ind:"Industrials", gen:"Generalist & Special Situations", long:"Long-Duration"};
-const VIEWS = [["today","Today"],["committee","Committee"],["record","Track record"],["watch","Watchlists"],["about","How it works"]];
+const VIEWS = [["today","Today"],["committee","Committee"],["record","Track record"],["watch","Watchlists"],["process","Learning"],["about","How it works"]];
 let D = null, view = location.hash.slice(1) || "today", sb = null;
 
 const $ = s => document.querySelector(s);
@@ -103,20 +103,25 @@ async function loadData(){
     if (!session) return showLogin();
     $("#who").innerHTML = `${esc(session.user.email)} · <a href="#" id="out">Sign out</a>`;
     $("#out").onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.reload(); };
-    const [runs, docs, ideas, marks, upd] = await Promise.all([
+    const [runs, docs, ideas, marks, upd, meta, fb] = await Promise.all([
       sb.from("research_runs").select("*").order("run_date",{ascending:false}),
       sb.from("research_documents").select("*"),
       sb.from("research_ideas").select("data").order("run_date"),
       sb.from("research_marks").select("*").order("mark_date"),
       sb.from("research_idea_updates").select("*").order("update_date"),
+      sb.from("research_meta").select("*"),
+      sb.from("research_feedback").select("*").order("id"),
     ]);
-    const err = [runs,docs,ideas,marks,upd].find(r => r.error);
+    const err = [runs,docs,ideas,marks,upd,meta,fb].find(r => r.error);
     if (err) throw err.error;
     const byRun = {};
     docs.data.forEach(d => (byRun[d.run_date] ||= []).push(d));
     const m = {}; marks.data.forEach(r => (m[r.ticker] ||= []).push([r.mark_date, Number(r.price)]));
+    const M = Object.fromEntries(meta.data.map(r => [r.key, r.data]));
     return { runs: runs.data.map(r => ({...r, documents: byRun[r.run_date] || []})),
-             ideas: ideas.data.map(r => r.data), marks: m, idea_updates: upd.data };
+             ideas: ideas.data.map(r => r.data), marks: m, idea_updates: upd.data,
+             lessons: M.lessons || [], metrics: M.metrics || [], feedback: fb.data,
+             generated_at: new Date().toISOString() };
   }
   const r = await fetch("data.json", {cache:"no-store"});
   if (!r.ok) throw new Error("No data yet");
@@ -148,6 +153,29 @@ function perf(i){
   const s = i.spy_entry && sm ? (sm[1]/i.spy_entry - 1) * 100 : null;
   return { last: lm[1], ret: r, spy: s, excess: s == null ? null : r - s };
 }
+
+// ---------- feedback (goes to the team's lessons)
+function feedbackBox(runDate, target, label){
+  const mine = (D.feedback || []).filter(f => f.run_date === runDate && (f.target || "report") === target);
+  const past = mine.map(f => `<p class="small" style="margin:6px 0"><b>${esc(f.rating || "Comment")}</b>${f.comment ? " · " + esc(f.comment) : ""}</p>`).join("");
+  if (!sb) return `<div class="card" style="margin-top:16px"><div class="eyebrow">Feedback</div>${past}<p class="small muted">Sign in on the live site to leave feedback.</p></div>`;
+  return `<div class="card fb" style="margin-top:16px" data-run="${esc(runDate)}" data-target="${esc(target)}">
+    <div class="eyebrow" style="margin-bottom:8px">${esc(label)}</div>${past}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${["Useful","Not useful","Acted on it","Wrong call"].map(r => `<button class="badge fbr" data-r="${r}" style="cursor:pointer;border:1px solid var(--rule)">${r}</button>`).join("")}</div>
+    <textarea class="fbc" rows="2" placeholder="What was good, wrong or missing? The team learns from this." style="width:100%;font:14px var(--sans);padding:8px;border:1px solid var(--rule);border-radius:6px"></textarea>
+    <button class="btn fbs" style="width:auto;margin-top:8px;padding:8px 14px">Send to the team</button> <span class="small muted fbm"></span></div>`;
+}
+document.addEventListener("click", async e => {
+  const r = e.target.closest(".fbr");
+  if (r){ r.parentElement.querySelectorAll(".fbr").forEach(b => b.classList.remove("b-cand")); r.classList.add("b-cand"); return; }
+  const send = e.target.closest(".fbs"); if (!send) return;
+  const box = send.closest(".fb"), rating = box.querySelector(".fbr.b-cand")?.dataset.r || null, comment = box.querySelector(".fbc").value.trim();
+  if (!rating && !comment) { box.querySelector(".fbm").textContent = "Pick a rating or write a note."; return; }
+  const row = { run_date: box.dataset.run, target: box.dataset.target, rating, comment: comment || null };
+  const { error } = await sb.from("research_feedback").insert(row);
+  if (error) { box.querySelector(".fbm").textContent = error.message; return; }
+  (D.feedback ||= []).push(row); render();
+});
 
 // ---------- views
 function vToday(){
@@ -184,6 +212,7 @@ function vToday(){
         ${dec.follow_ups.map(f => `<p class="small" style="margin:0 0 10px"><b>${esc(ANALYST[f.owner]||f.owner)}</b> · due ${esc(f.due)}<br>${esc(f.question)}</p>`).join("")}</div>` : ""}
       ${(dec.unresolved_disagreements||[]).length ? `<div class="card" style="margin-top:16px"><div class="eyebrow" style="margin-bottom:8px">Unresolved disagreements</div>
         <ul class="small" style="padding-left:18px;margin:0">${dec.unresolved_disagreements.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+      ${feedbackBox(run.run_date, "report", "Your feedback on today's report")}
     </div>
   </div>`;
 }
@@ -216,6 +245,7 @@ function vCommittee(){
       <p style="margin:12px 0 0"><i>${esc(m.one_line_thesis||"")}</i></p>
       <div class="tabs">${[...tabs,["judges","Judges' notes"]].map(([k,l]) => `<button data-tab="${k}" class="${k===cTab?"on":""}">${l}</button>`).join("")}</div>
       <div class="md" style="margin-top:18px">${body}</div>
+      ${feedbackBox(run.run_date, cKey, "Feedback on this idea")}
     </div>
   </div>`;
 }
@@ -260,6 +290,33 @@ function vWatch(){
   <h2>Catalyst calendar</h2><div class="card">${cats.length ? `<table><thead><tr><th>Expected</th><th>Idea</th><th>Event</th></tr></thead><tbody>${cats.map(c=>`<tr><td>${esc(c.expected)}</td><td><span class="ticker">${esc(c.ticker)}</span></td><td class="small">${esc(c.event)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">None yet.</p>`}</div>`;
 }
 
+function vProcess(){
+  const M = D.metrics || [], L = D.lessons || [];
+  const act = L.filter(l => l.status === "active").sort((a,b) => b.count*b.severity - a.count*a.severity || (b.last_seen > a.last_seen ? 1 : -1));
+  const ret = L.filter(l => l.status !== "active");
+  const SC = {all:"All analysts", tech:"Technology", hc:"Healthcare", ind:"Industrials", gen:"Generalist", long:"Long-Duration", director:"Director", factcheck:"Fact-checker", judge:"Judges"};
+  const last = M[M.length-1] || {}, first = M[0] || {};
+  const delta = (a,b,good) => a==null||b==null||M.length<2 ? "" : `<span class="small ${((a-b)*good)>=0?"pos":"neg"}">${a-b>=0?"+":""}${(a-b).toFixed(1)} since ${esc(first.run_date)}</span>`;
+  return `
+  <div class="eyebrow">How the team is improving</div><h1>Learning</h1>
+  <p class="muted">After every committee, a Research Librarian turns the fact-checks, debates and your feedback into lessons. The analysts get the most important ones the next morning. Lessons that keep recurring rise to the top. Every week, a reviewer proposes changes to the team's rules, and a person approves them before they take effect.</p>
+  <div class="grid g4" style="margin:18px 0">
+    <div class="card stat"><div class="v">${last.avg_evidence_grade ?? "—"}<span class="small muted"> / 4</span></div><div class="l">Evidence grade, latest day ${delta(last.avg_evidence_grade, first.avg_evidence_grade, 1)}</div></div>
+    <div class="card stat"><div class="v">${last.wrong_claims ?? "—"}</div><div class="l">Claims found wrong, latest day ${delta(last.wrong_claims, first.wrong_claims, -1)}</div></div>
+    <div class="card stat"><div class="v">${last.avg_committee_score ?? "—"}</div><div class="l">Average committee score ${delta(last.avg_committee_score, first.avg_committee_score, 1)}</div></div>
+    <div class="card stat"><div class="v">${act.length}</div><div class="l">Active lessons</div></div>
+  </div>
+  <h2>Research quality by day</h2>
+  <div class="card"><table><thead><tr><th>Day</th><th class="n">Memos</th><th class="n">Evidence grade (0–4)</th><th class="n">Confirmed</th><th class="n">Unconfirmed</th><th class="n">Wrong</th><th class="n">Avg score</th></tr></thead><tbody>
+  ${[...M].reverse().map(m => `<tr><td>${esc(m.run_date)}</td><td class="n">${m.memos}</td><td class="n">${m.avg_evidence_grade ?? "—"}</td><td class="n">${m.confirmed_claims}</td><td class="n">${m.unconfirmed_claims}</td><td class="n">${m.wrong_claims}</td><td class="n">${m.avg_committee_score ?? "—"}</td></tr>`).join("") || "<tr><td colspan=7 class=muted>No data yet.</td></tr>"}
+  </tbody></table></div>
+  <h2>Active lessons</h2>
+  <div class="card"><table><thead><tr><th>Lesson</th><th>For</th><th>Type</th><th class="n">Seen</th><th>Last seen</th></tr></thead><tbody>
+  ${act.map(l => `<tr><td class="small"><b>${esc(l.id)}</b> ${esc(l.lesson)}</td><td class="small">${esc(SC[l.scope]||l.scope)}</td><td class="small">${esc(l.category)}</td><td class="n">${l.count}×</td><td class="small">${esc(l.last_seen)}</td></tr>`).join("") || "<tr><td colspan=5 class=muted>None yet.</td></tr>"}
+  </tbody></table></div>
+  ${ret.length ? `<h2>Retired lessons</h2><div class="card">${ret.map(l => `<p class="small muted"><b>${esc(l.id)}</b> ${esc(l.lesson)} · ${esc(l.retired_reason||"")}</p>`).join("")}</div>` : ""}`;
+}
+
 function vAbout(){
   return `<div class="md">
   <div class="eyebrow">How it works</div><h1>A research committee, every trading morning</h1>
@@ -273,12 +330,13 @@ function vAbout(){
     <li><b>Blind scoring.</b> Claude, GPT and (when connected) Gemini each score anonymized memos on a 100-point scorecard. Scores are averaged so no single model's taste dominates.</li>
     <li><b>Director's decision.</b> The Director verifies the key claims, ranks the ideas and picks one, or says No Action.</li>
     <li><b>Outside challenge.</b> A GPT reviewer attacks the Director's pick, and the Director must answer before the report is final.</li>
+    <li><b>Learning.</b> A Research Librarian turns the day's mistakes and your feedback into lessons the team uses the next morning. Each company also gets a running file. Every week, a reviewer proposes rule changes for a person to approve. The Learning tab shows whether quality is improving.</li>
   </ol>
   <p>Every memo, fact-check, debate and decision is saved. Original theses and entry prices are frozen, so the track record can't be rewritten.</p>
   <p class="muted">This is research and decision support, not financial advice. Agents never trade. All investment decisions are the CIO's.</p></div>`;
 }
 
-const RENDER = {today:vToday, committee:vCommittee, record:vRecord, watch:vWatch, about:vAbout};
+const RENDER = {today:vToday, committee:vCommittee, record:vRecord, watch:vWatch, process:vProcess, about:vAbout};
 function render(){
   $("#nav").innerHTML = VIEWS.map(([k,l]) => `<button data-view="${k}" class="${k===view?"on":""}">${l}</button>`).join("");
   $("#app").innerHTML = (RENDER[view] || vToday)() + `<p class="note">Research and decision support only, not financial advice. Data ${esc((D.generated_at||"").slice(0,16).replace("T"," "))} UTC.</p>`;
