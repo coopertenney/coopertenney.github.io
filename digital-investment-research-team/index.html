@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Investment Research Team</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<script src="config.js"></script>
+<style>
+:root{
+  --paper:#f6f4ef; --card:#fffdf9; --ink:#1c1b19; --muted:#6b675f; --rule:#e2ddd2;
+  --accent:#1f4d3a; --accent-soft:#e3ece6; --warn:#8a5a00; --warn-soft:#f5ecd9;
+  --bad:#8f2d22; --bad-soft:#f4e1de; --neutral-soft:#ecebe6;
+  --serif:"Source Serif 4", Georgia, serif; --sans:Inter, -apple-system, system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+header{border-bottom:1px solid var(--rule);background:var(--card);position:sticky;top:0;z-index:5}
+.bar{max-width:1180px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:28px}
+.brand{font:600 17px var(--serif);letter-spacing:.01em;white-space:nowrap}
+.brand small{display:block;font:500 11px var(--sans);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:none;font:500 14px var(--sans);color:var(--muted);padding:8px 12px;border-radius:6px;cursor:pointer}
+nav button:hover{color:var(--ink);background:var(--neutral-soft)}
+nav button.on{color:var(--accent);background:var(--accent-soft)}
+.spacer{flex:1}
+.who{font-size:12px;color:var(--muted)}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.25}
+h1{font-size:30px;margin:0 0 6px}
+h2{font-size:21px;margin:34px 0 12px}
+.eyebrow{font:600 11px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:20px 22px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1.6fr 1fr}
+@media(max-width:860px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.bar{flex-wrap:wrap;gap:10px}}
+.stat .v{font:600 26px var(--serif);font-variant-numeric:tabular-nums}
+.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+.badge{display:inline-block;font:600 12px var(--sans);padding:3px 10px;border-radius:99px;background:var(--neutral-soft);color:var(--ink);white-space:nowrap}
+.b-cand{background:var(--accent-soft);color:var(--accent)}
+.b-watch{background:var(--warn-soft);color:var(--warn)}
+.b-none{background:var(--bad-soft);color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule)}
+td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.n,th.n{text-align:right}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--paper)}
+.pos{color:var(--accent)} .neg{color:var(--bad)}
+.md{font-size:15.5px;line-height:1.65;max-width:78ch}
+.md h1{font-size:24px} .md h2{font-size:19px;margin-top:28px} .md h3{font-size:16px}
+.md table{font-size:13.5px;margin:12px 0} .md td,.md th{padding:6px 8px}
+.md blockquote{margin:0;padding-left:14px;border-left:3px solid var(--rule);color:var(--muted)}
+.md hr{border:0;border-top:1px solid var(--rule);margin:22px 0}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin:18px 0 0;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 14px;font:500 13.5px var(--sans);color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);border-color:var(--accent)}
+.idea-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.ticker{font:700 13px var(--sans);letter-spacing:.04em;color:var(--accent)}
+.muted{color:var(--muted)} .small{font-size:13px}
+.fam{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+select{font:500 14px var(--sans);padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--card)}
+.login{max-width:380px;margin:90px auto}
+.login input{width:100%;padding:11px 12px;font:15px var(--sans);border:1px solid var(--rule);border-radius:8px;margin:12px 0}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:11px 16px;font:600 14px var(--sans);cursor:pointer;width:100%}
+.note{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid var(--rule);padding-top:12px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand">Digital Investment Research Team<small>Research desk</small></div>
+  <nav id="nav"></nav><div class="spacer"></div><div class="who" id="who"></div>
+</div></header>
+<main id="app"><div class="empty">Loading…</div></main>
+
+<script type="module">
+const CFG = window.DIRT_CONFIG || {};
+const ANALYST = {tech:"Technology", hc:"Healthcare", ind:"Industrials", gen:"Generalist & Special Situations", long:"Long-Duration"};
+const VIEWS = [["today","Today"],["committee","Committee"],["record","Track record"],["watch","Watchlists"],["about","How it works"]];
+let D = null, view = location.hash.slice(1) || "today", sb = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const md = s => DOMPurify.sanitize(marked.parse(s || "", {breaks: true}));
+const pct = (v, d=1) => v == null || isNaN(v) ? "—" : `<span class="${v>=0?"pos":"neg"}">${v>=0?"+":""}${v.toFixed(d)}%</span>`;
+const num = (v, d=2) => v == null ? "—" : Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+function actionBadge(a){
+  const c = /candidate/i.test(a||"") ? "b-cand" : /watch|patient/i.test(a||"") ? "b-watch" : /no action|reject/i.test(a||"") ? "b-none" : "";
+  return `<span class="badge ${c}">${esc(a||"—")}</span>`;
+}
+
+// ---------- data
+async function loadData(){
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !new URLSearchParams(location.search).has("sb");
+  if (CFG.supabaseUrl && CFG.supabaseAnonKey && !local){
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return showLogin();
+    $("#who").innerHTML = `${esc(session.user.email)} · <a href="#" id="out">Sign out</a>`;
+    $("#out").onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.reload(); };
+    const [runs, docs, ideas, marks, upd] = await Promise.all([
+      sb.from("research_runs").select("*").order("run_date",{ascending:false}),
+      sb.from("research_documents").select("*"),
+      sb.from("research_ideas").select("data").order("run_date"),
+      sb.from("research_marks").select("*").order("mark_date"),
+      sb.from("research_idea_updates").select("*").order("update_date"),
+    ]);
+    const err = [runs,docs,ideas,marks,upd].find(r => r.error);
+    if (err) throw err.error;
+    const byRun = {};
+    docs.data.forEach(d => (byRun[d.run_date] ||= []).push(d));
+    const m = {}; marks.data.forEach(r => (m[r.ticker] ||= []).push([r.mark_date, Number(r.price)]));
+    return { runs: runs.data.map(r => ({...r, documents: byRun[r.run_date] || []})),
+             ideas: ideas.data.map(r => r.data), marks: m, idea_updates: upd.data };
+  }
+  const r = await fetch("data.json", {cache:"no-store"});
+  if (!r.ok) throw new Error("No data yet");
+  return r.json();
+}
+function showLogin(){
+  $("#nav").innerHTML = "";
+  $("#app").innerHTML = `<div class="login card"><div class="eyebrow">Sign in</div>
+    <h1 style="font-size:24px">Research desk</h1>
+    <p class="muted small">Enter your email and we'll send a sign-in link. Only approved members can see research.</p>
+    <input id="em" type="email" placeholder="you@example.com" autocomplete="email">
+    <button class="btn" id="go">Email me a link</button><p id="msg" class="small muted"></p></div>`;
+  $("#go").onclick = async () => {
+    const { error } = await sb.auth.signInWithOtp({ email: $("#em").value.trim(), options:{ emailRedirectTo: location.href.split("#")[0] }});
+    $("#msg").textContent = error ? error.message : "Check your email for the link.";
+  };
+  return null;
+}
+
+// ---------- helpers on data
+const latestRun = () => D.runs.find(r => r.status === "complete") || D.runs[0];
+const doc = (run, kind, key=null) => run?.documents.find(d => d.kind === kind && (key === null ? !d.analyst_key : d.analyst_key === key));
+const lastMark = t => { const m = D.marks[t]; return m && m.length ? m[m.length-1] : null; };
+function perf(i){
+  const lm = lastMark(i.ticker), sm = lastMark("SPY");
+  if (!i.entry_price || !lm) return {};
+  let r = (lm[1]/i.entry_price - 1) * 100;
+  if (/short/i.test(i.recommendation)) r = -r;
+  const s = i.spy_entry && sm ? (sm[1]/i.spy_entry - 1) * 100 : null;
+  return { last: lm[1], ret: r, spy: s, excess: s == null ? null : r - s };
+}
+
+// ---------- views
+function vToday(){
+  const run = latestRun();
+  if (!run) return `<div class="empty">No committee runs yet.</div>`;
+  const dec = run.decision || {}, rep = doc(run, "director-report") || doc(run, "director-draft");
+  const sel = dec.selected_key, scores = run.scores || {};
+  const pc = (run.price_checks?.checks || {})[sel] || {};
+  const rows = (dec.rankings || []).map(r => {
+    const s = scores[r.key] || {};
+    const fam = Object.entries(s.by_family || {}).map(([f,v]) => `<span class="fam">${f} ${v}</span>`).join("");
+    return `<tr class="click" data-go="${r.key}"><td>${r.rank}</td><td>${esc(ANALYST[r.key]||r.key)}</td>
+      <td><span class="ticker">${esc(r.ticker)}</span></td><td class="n">${s.score ?? r.score ?? "—"}</td>
+      <td class="small">${fam}</td><td>${actionBadge(r.disposition)}</td></tr>`;
+  }).join("");
+  return `
+  <div class="eyebrow">Director's recommendation · ${esc(run.run_date)}</div>
+  <h1>${esc(dec.ticker || "—")} ${actionBadge(dec.action)}</h1>
+  <p class="muted">Sponsored by the ${esc(ANALYST[sel] || "—")} analyst · Director's conviction ${esc(dec.director_conviction ?? "—")}/10</p>
+  <div class="grid g4" style="margin:20px 0">
+    <div class="card stat"><div class="v">${num(pc.quote?.price)}</div><div class="l">Price (snapshot ${esc((pc.quote?.as_of||"").slice(0,10))})</div></div>
+    <div class="card stat"><div class="v">${pct(pc.expected_return_pct_recomputed)}</div><div class="l">Probability-weighted return</div></div>
+    <div class="card stat"><div class="v">${pct(pc.annualized_pct_recomputed)}</div><div class="l">Annualized</div></div>
+    <div class="card stat"><div class="v">${pct(pc.downside_pct_recomputed)}</div><div class="l">Bear-case downside</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card md">${rep ? md(rep.body_md) : "<p class='muted'>Report not available.</p>"}</div>
+    <div>
+      <div class="card"><div class="eyebrow" style="margin-bottom:8px">Committee rankings</div>
+        <table><thead><tr><th>#</th><th>Analyst</th><th>Idea</th><th class="n">Score</th><th>By model</th><th></th></tr></thead><tbody>${rows || "<tr><td colspan=6 class=muted>—</td></tr>"}</tbody></table>
+        <p class="small muted" style="margin-top:10px">Scores are blind and averaged across model families. Click a row for the full memo and debate.</p>
+      </div>
+      ${(dec.follow_ups||[]).length ? `<div class="card" style="margin-top:16px"><div class="eyebrow" style="margin-bottom:8px">Follow-up research</div>
+        ${dec.follow_ups.map(f => `<p class="small" style="margin:0 0 10px"><b>${esc(ANALYST[f.owner]||f.owner)}</b> · due ${esc(f.due)}<br>${esc(f.question)}</p>`).join("")}</div>` : ""}
+      ${(dec.unresolved_disagreements||[]).length ? `<div class="card" style="margin-top:16px"><div class="eyebrow" style="margin-bottom:8px">Unresolved disagreements</div>
+        <ul class="small" style="padding-left:18px;margin:0">${dec.unresolved_disagreements.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    </div>
+  </div>`;
+}
+
+let cRun = null, cKey = null, cTab = "memo";
+function vCommittee(){
+  const run = D.runs.find(r => r.run_date === cRun) || latestRun();
+  if (!run) return `<div class="empty">No committee runs yet.</div>`;
+  cRun = run.run_date;
+  const keys = [...new Set(run.documents.filter(d => d.kind === "memo").map(d => d.analyst_key))]
+    .sort((a, b) => ((run.scores||{})[b]?.score ?? -1) - ((run.scores||{})[a]?.score ?? -1));
+  if (!keys.includes(cKey)) cKey = keys[0];
+  const memo = doc(run, "memo", cKey), m = memo?.data || {}, s = (run.scores||{})[cKey] || {};
+  const tabs = [["memo","Memo"],["factcheck","Fact-check (GPT)"],["devil","Devil's advocate"],["defense","Defense"]];
+  const body = cTab === "judges"
+    ? run.documents.filter(d => d.kind === "scores").map(d => `<h3>${esc(d.analyst_key)} judge</h3><p class="small muted">Memos were anonymized for judging; letters map to analysts in the score table.</p>${md(d.body_md)}`).join("") || "<p class=muted>No judge notes.</p>"
+    : (doc(run, cTab, cKey) ? md(doc(run, cTab, cKey).body_md) : "<p class='muted'>Not available for this idea.</p>");
+  const side = keys.map(k => { const mm = doc(run,"memo",k)?.data || {}; return `
+    <tr class="click" data-key="${k}" style="${k===cKey?"background:var(--accent-soft)":""}"><td><div class="small muted">${esc(ANALYST[k])}</div>
+    <span class="ticker">${esc(mm.ticker)}</span> <span class="small">${esc(mm.company||"")}</span></td>
+    <td class="n">${(run.scores||{})[k]?.score ?? "—"}</td></tr>`; }).join("");
+  return `
+  <div class="idea-head"><div><div class="eyebrow">Committee record</div><h1>Investment Research Committee</h1></div>
+    <select id="runSel">${D.runs.map(r => `<option ${r.run_date===cRun?"selected":""}>${r.run_date}</option>`).join("")}</select></div>
+  <div class="grid" style="grid-template-columns:300px 1fr;margin-top:18px">
+    <div class="card" style="padding:8px 10px;align-self:start"><table><tbody>${side}</tbody></table></div>
+    <div class="card">
+      <div class="idea-head"><div><span class="ticker">${esc(m.ticker)}</span> · ${esc(m.company)}<div class="small muted">${esc(ANALYST[cKey])} · ${esc(m.recommendation)} · conviction ${esc(m.conviction)}/10 · horizon ${esc(m.horizon_years)}y</div></div>
+      <div class="small muted">Committee score <b style="color:var(--ink)">${s.score ?? "—"}</b> ${Object.entries(s.by_family||{}).map(([f,v])=>`· ${f} ${v}`).join(" ")}</div></div>
+      <p style="margin:12px 0 0"><i>${esc(m.one_line_thesis||"")}</i></p>
+      <div class="tabs">${[...tabs,["judges","Judges' notes"]].map(([k,l]) => `<button data-tab="${k}" class="${k===cTab?"on":""}">${l}</button>`).join("")}</div>
+      <div class="md" style="margin-top:18px">${body}</div>
+    </div>
+  </div>`;
+}
+
+function vRecord(){
+  const ideas = [...D.ideas].reverse();
+  if (!ideas.length) return `<div class="empty">No recorded ideas yet. The track record starts after the first full committee day.</div>`;
+  const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+  const P = ideas.map(i => ({i, p: perf(i)}));
+  const sel = P.filter(x => x.i.selected && x.p.ret != null), all = P.filter(x => x.p.ret != null);
+  const rows = P.map(({i,p}) => `<tr><td>${esc(i.date)}</td><td>${esc(ANALYST[i.analyst_key]||i.analyst_key)}</td>
+    <td><span class="ticker">${esc(i.ticker)}</span>${i.selected?' <span class="badge b-cand">Pick</span>':""}</td>
+    <td>${esc(i.recommendation)}</td><td class="n">${i.committee_score ?? "—"}</td><td>${actionBadge(i.disposition)}</td>
+    <td class="n">${num(i.entry_price)}</td><td class="n">${num(p.last)}</td><td class="n">${pct(p.ret)}</td><td class="n">${pct(p.spy)}</td><td class="n">${pct(p.excess)}</td></tr>`).join("");
+  return `
+  <div class="eyebrow">Accountability</div><h1>Track record</h1>
+  <p class="muted">Entry prices are frozen when an idea is recorded. Returns are price-only (no dividends) and shown from the long side unless the idea was a short.</p>
+  <div class="grid g4" style="margin:18px 0">
+    <div class="card stat"><div class="v">${pct(avg(sel.map(x=>x.p.ret)))}</div><div class="l">Director's picks, average</div></div>
+    <div class="card stat"><div class="v">${pct(avg(all.map(x=>x.p.ret)))}</div><div class="l">All analyst ideas, average</div></div>
+    <div class="card stat"><div class="v">${pct(avg(all.map(x=>x.p.spy).filter(v=>v!=null)))}</div><div class="l">S&amp;P 500 over the same periods</div></div>
+    <div class="card stat"><div class="v">${ideas.length}</div><div class="l">Ideas recorded</div></div>
+  </div>
+  <div class="card" style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Analyst</th><th>Idea</th><th>Rec</th><th class="n">Score</th><th>Disposition</th>
+  <th class="n">Entry</th><th class="n">Last</th><th class="n">Return</th><th class="n">S&amp;P</th><th class="n">Excess</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function vWatch(){
+  const latest = {};
+  D.ideas.forEach(i => latest[i.ticker] = i);
+  const list = Object.values(latest);
+  const grp = (f) => list.filter(f);
+  const table = arr => arr.length ? `<table><thead><tr><th>Idea</th><th>Analyst</th><th>Since</th><th>Thesis</th><th>What would prove us wrong</th></tr></thead><tbody>${
+    arr.map(i => `<tr><td><span class="ticker">${esc(i.ticker)}</span><div class="small muted">${esc(i.company||"")}</div></td><td class="small">${esc(ANALYST[i.analyst_key])}</td><td class="small">${esc(i.date)}</td>
+    <td class="small">${esc(i.one_line_thesis||"")}</td><td class="small">${(i.invalidation||[]).map(esc).join("<br>")}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">None yet.</p>`;
+  const cats = list.flatMap(i => (i.catalysts||[]).map(c => ({...c, ticker:i.ticker}))).sort((a,b)=>String(a.expected).localeCompare(String(b.expected)));
+  return `
+  <div class="eyebrow">Ideas being followed</div><h1>Watchlists</h1>
+  <h2>Investment candidates</h2><div class="card">${table(grp(i => /candidate|selected/i.test(i.action||i.disposition||"")))}</div>
+  <h2>Watchlist</h2><div class="card">${table(grp(i => /watch/i.test(i.disposition||"")))}</div>
+  <h2>Patient Capital (long-duration)</h2><div class="card">${table(grp(i => i.analyst_key==="long" || /patient/i.test(i.disposition||"")))}</div>
+  <h2>Catalyst calendar</h2><div class="card">${cats.length ? `<table><thead><tr><th>Expected</th><th>Idea</th><th>Event</th></tr></thead><tbody>${cats.map(c=>`<tr><td>${esc(c.expected)}</td><td><span class="ticker">${esc(c.ticker)}</span></td><td class="small">${esc(c.event)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">None yet.</p>`}</div>`;
+}
+
+function vAbout(){
+  return `<div class="md">
+  <div class="eyebrow">How it works</div><h1>A research committee, every trading morning</h1>
+  <p>Five AI analysts (Technology, Healthcare, Industrials, Generalist &amp; Special Situations, Long-Duration) each research one idea independently overnight. Then a committee process tests every idea before the Director of Research picks one for you.</p>
+  <ol>
+    <li><b>Independent research.</b> Each analyst writes a full memo. They can't see each other's work.</li>
+    <li><b>Price and math check.</b> The system pulls a price snapshot and recomputes each memo's expected return.</li>
+    <li><b>Fact-check by a different AI.</b> A GPT model checks each memo's key claims against sources. Models are worse at catching their own mistakes.</li>
+    <li><b>Devil's advocate.</b> A rotating analyst builds the strongest case against each idea.</li>
+    <li><b>Defense.</b> The sponsor answers and may lower conviction or withdraw.</li>
+    <li><b>Blind scoring.</b> Claude, GPT and (when connected) Gemini each score anonymized memos on a 100-point scorecard. Scores are averaged so no single model's taste dominates.</li>
+    <li><b>Director's decision.</b> The Director verifies the key claims, ranks the ideas and picks one, or says No Action.</li>
+    <li><b>Outside challenge.</b> A GPT reviewer attacks the Director's pick, and the Director must answer before the report is final.</li>
+  </ol>
+  <p>Every memo, fact-check, debate and decision is saved. Original theses and entry prices are frozen, so the track record can't be rewritten.</p>
+  <p class="muted">This is research and decision support, not financial advice. Agents never trade. All investment decisions are the CIO's.</p></div>`;
+}
+
+const RENDER = {today:vToday, committee:vCommittee, record:vRecord, watch:vWatch, about:vAbout};
+function render(){
+  $("#nav").innerHTML = VIEWS.map(([k,l]) => `<button data-view="${k}" class="${k===view?"on":""}">${l}</button>`).join("");
+  $("#app").innerHTML = (RENDER[view] || vToday)() + `<p class="note">Research and decision support only, not financial advice. Data ${esc((D.generated_at||"").slice(0,16).replace("T"," "))} UTC.</p>`;
+}
+document.addEventListener("click", e => {
+  const v = e.target.closest("[data-view]"); if (v){ view = v.dataset.view; location.hash = view; render(); scrollTo(0,0); return; }
+  const g = e.target.closest("[data-go]"); if (g){ cKey = g.dataset.go; cTab = "memo"; view = "committee"; location.hash = view; render(); scrollTo(0,0); return; }
+  const k = e.target.closest("[data-key]"); if (k){ cKey = k.dataset.key; render(); return; }
+  const t = e.target.closest("[data-tab]"); if (t){ cTab = t.dataset.tab; render(); return; }
+});
+document.addEventListener("change", e => { if (e.target.id === "runSel"){ cRun = e.target.value; cKey = null; render(); } });
+
+try { D = await loadData(); if (D) render(); }
+catch (e) { $("#app").innerHTML = `<div class="empty">${esc(e.message || e)}</div>`; }
+</script>
+</body>
+</html>
