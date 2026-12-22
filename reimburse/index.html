@@ -55,6 +55,11 @@ summary .c{font-variant-numeric:tabular-nums;font-weight:500}
 .pill.paid{background:var(--accbg);color:var(--acc)}
 button.pill{color:var(--ink)}
 details ul{margin:0 0 8px;padding-left:10px}
+.paidbox{border:0;margin-top:4px}
+.paidbox>summary{color:var(--sub);font-size:14px}
+.paidbox>summary::after{content:"›";margin-left:auto;transition:transform .2s}
+.paidbox[open]>summary::after{transform:rotate(90deg)}
+.paidbox>details{padding-left:10px}
 details li{padding:6px 0;border:0;font-size:14px}
 .bank{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub);border-top:1px solid var(--line);padding-top:14px;margin-top:8px;flex-wrap:wrap}
 .bank .grow{flex:1}
@@ -178,14 +183,19 @@ function render() {
     : "";
   $("unsentHead").hidden = !unsent.length;
 
-  $("sentHead").hidden = !batches.length;
-  $("sent").innerHTML = batches.map(b => {
+  // Unpaid batches stay visible; paid ones fold into one collapsed "Paid" row.
+  const batchHtml = b => {
     const rows = items.filter(x => x.batch_id === b.id);
     const sentOn = new Date(b.sent_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    const paid = b.paid_at ? `<span class="pill paid">Paid</span>` : `<button class="pill" data-paid="${b.id}">Mark paid</button>`;
+    const paid = b.paid_at ? "" : `<button class="pill" data-paid="${b.id}">Mark paid</button>`;
     return `<details><summary><span class="t">${sentOn}</span><span class="c">${money(b.total)}</span>${paid}</summary>
       <ul>${rows.map(x => `<li><div class="t"><div>${esc(x.expense)}</div><div class="d">${nice(x.spent_on, true)}</div></div><span class="c">${money(x.cost)}</span></li>`).join("")}</ul></details>`;
-  }).join("");
+  };
+  const unpaid = batches.filter(b => !b.paid_at), paidB = batches.filter(b => b.paid_at);
+  const wasOpen = document.querySelector("#paidBox")?.open;
+  $("sentHead").hidden = !unpaid.length;
+  $("sent").innerHTML = unpaid.map(batchHtml).join("") +
+    (paidB.length ? `<details id="paidBox" class="paidbox"${wasOpen ? " open" : ""}><summary><span class="t">Paid</span><span class="d">${paidB.length}</span></summary>${paidB.map(batchHtml).join("")}</details>` : "");
 }
 
 // ---------- add / delete / paid ----------
