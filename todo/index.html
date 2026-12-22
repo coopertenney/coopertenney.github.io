@@ -75,15 +75,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .chk.on{background:var(--acc);border-color:var(--acc)}
 .chk.on::after{content:"";position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .body{flex:1;padding:8px 0 9px;border-bottom:1px solid var(--line);cursor:text;position:relative}
-/* add note / date / time: small icons on the task's own line, so clicking a task never changes the list's layout */
-.acts{display:flex;flex:none;justify-content:flex-end;width:80px;gap:1px;margin-top:7px;opacity:0}
+/* add note / date / time: only a small ⋯ takes width on the task's line; pointing at it slides the icons out over the text, so nothing ever reflows */
+.acts{position:relative;flex:none;width:24px;height:24px;margin:7px -7px 0 -4px;opacity:0}
+.dots{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:var(--sub)}
+.dots svg{width:15px;height:15px}
+.tools{display:flex;gap:1px}
 .row:hover .acts,.row:focus-within .acts{opacity:1}
-.col:not([data-col=today]) .acts{width:106px}
+@media (hover:hover){
+  .tools{position:absolute;z-index:2;right:100%;top:0;padding-left:20px;background:linear-gradient(to right,transparent,var(--bg) 18px);opacity:0;pointer-events:none}
+  .acts:hover .tools,.acts:focus-within .tools{opacity:1;pointer-events:auto}
+  .acts:hover .dots{color:var(--ink);background:var(--hov)}
+  .acts:not(:has(.ai:not(.fi))){visibility:hidden}
+}
 .ai.td:hover{color:var(--acc)}
 .ai{position:relative;display:grid;place-items:center;width:26px;height:24px;border-radius:6px;color:var(--sub);padding:0;cursor:pointer}
 .ai:hover{color:var(--ink);background:var(--hov)}
 .ai svg{width:15px;height:15px}
-@media (hover:none){.acts{display:none;width:auto;opacity:1}.row:focus-within .acts{display:flex}.ai{width:32px;height:32px;margin-top:-3px}.ai svg{width:17px;height:17px}}
+@media (hover:none){.dots{display:none}.acts{display:none;width:auto;height:auto;margin:7px 0 0;opacity:1}.row:focus-within .acts{display:flex}.ai{width:32px;height:32px;margin-top:-3px}.ai svg{width:17px;height:17px}}
 .txt{outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:21px;caret-color:var(--acc)}
 .txt:empty::before{content:"New task";color:var(--sub)}
 .txt b{font-weight:650}
@@ -383,6 +391,8 @@ function normalize() {
     a.forEach(t => { t.indent = t.indent ? 1 : 0; });
     if (a[0]) a[0].indent = 0;
   }
+  // subtasks used to stay in the list crossed out; any still marked done go to the archive
+  for (const c of COLS) state.cols[c].filter(t => t.done).forEach(t => fileAway(t.id));
 }
 let undoSnap = null;
 function remember(msg) { undoSnap = JSON.stringify(state); toast(msg); }
@@ -474,6 +484,7 @@ const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const IND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6a3 3 0 0 0 3 3h12M15 10l4 4-4 4"/></svg>';
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';
+const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
 const OUTD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M9 8l-4 4 4 4"/></svg>';
 const PE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
@@ -500,13 +511,13 @@ function flHtml(t, due) {
 }
 // icons for whatever the task doesn't have yet
 function actsHtml(t, i, c) {
-  return '<span class="acts">' +
+  return '<span class="acts"><span class="tools">' +
     (c && c !== "today" ? '<button type="button" class="ai td" data-act="today" title="Move to Today" aria-label="Move to Today">' + SUN + "</button>" : "") +
     (t.note ? "" : '<button type="button" class="ai" data-act="note" title="Add note" aria-label="Add note">' + NOTE + "</button>") +
     (t.due ? "" : '<label class="ai fd" title="Add date">' + CAL + '<input type="date" value="" aria-label="Add date"></label>') +
     (t.minutes ? "" : '<button type="button" class="ai" data-act="time" title="Add time" aria-label="Add time">' + CLOCK + "</button>") +
     (t.indent || i > 0 ? '<button type="button" class="ai fi" data-ind="' + (t.indent ? 0 : 1) + '" title="' + (t.indent ? "Make task" : "Make subtask") + '" aria-label="' + (t.indent ? "Make task" : "Make subtask") + '">' + (t.indent ? OUTD : IND) + "</button>" : "") +
-    "</span>";
+    '</span><span class="dots" aria-hidden="true">' + DOTS + "</span></span>";
 }
 // once focus leaves a task, redraw it so its icons and fields match what was just added or cleared
 function settleRow(id) {
@@ -558,7 +569,7 @@ function newLine(c) {
 }
 const cols = $("cols");
 // Safari doesn't focus buttons: keep focus in the row so the remove × doesn't vanish mid-click
-cols.addEventListener("mousedown", e => { if (e.target.closest(".fx,.fi,.ai[data-act]")) e.preventDefault(); });
+cols.addEventListener("mousedown", e => { if (e.target.closest(".fx,.fi,.ai[data-act],.dots")) e.preventDefault(); });
 cols.addEventListener("input", e => {
   const el = e.target, id = idOf(el), f = id && find(id); if (!f) return;
   if (el.classList.contains("txt")) { if (!el.textContent && el.innerHTML) el.innerHTML = ""; setLine(f.t, lineOf(el)); }
@@ -632,7 +643,6 @@ cols.addEventListener("click", e => {
   const chk = e.target.closest(".chk");
   if (chk) {
     const id = idOf(chk), f = find(id); if (!f) return;
-    if (f.t.indent) { f.t.done = !f.t.done; render(); save(); return; }
     remember("Completed"); archive(id); return;
   }
   const xd = e.target.closest(".xd");
@@ -662,13 +672,16 @@ cols.addEventListener("click", e => {
   const body = e.target.closest(".body");
   if (body && !e.target.closest(".txt,a,.nt,.fl")) focusLine(idOf(body));
 });
-function archive(id) {
+// move a task (with its subtasks) or a single subtask to the archive; a subtask remembers its parent
+function fileAway(id) {
   const f = find(id); if (!f) return;
+  let j = f.i; while (f.t.indent && j > 0 && state.cols[f.c][j].indent) j--;
+  const par = f.t.indent ? state.cols[f.c][j] : null;
   const [p, ...subs] = takeBlock(id);
   const strip = ({ indent, ...r }) => r;
-  state.archive.unshift(Object.assign(strip(p), { done: undefined, doneAt: stamp(), from: f.c }, subs.length ? { subs: subs.map(strip) } : {}));
-  render(); save();
+  state.archive.unshift(Object.assign(strip(p), { done: undefined, doneAt: stamp(), from: f.c }, par ? { under: par.id, underText: par.text } : {}, subs.length ? { subs: subs.map(strip) } : {}));
 }
+function archive(id) { fileAway(id); render(); save(); }
 
 // ---------- archive ----------
 function renderArchive() {
@@ -680,7 +693,7 @@ function renderArchive() {
     const label = !k ? "Earlier" : k === today ? "Today" : k === yest ? "Yesterday" : new Date(k + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push('<div class="arow" data-ai="' + i + '"><button type="button" class="chk on" title="Restore to ' + esc(t.from || "todo") + '" aria-label="Restore"></button><div class="body"><div class="txt">' + lineHtml(t) + "</div>" +
-      ((t.subs || []).length ? '<div class="meta">' + t.subs.map(lineHtml).join(" · ") + "</div>" : "") + (t.note ? '<div class="note">' + linkify(t.note) + "</div>" : "") +
+      (t.underText ? '<div class="meta">' + esc(t.underText) + "</div>" : "") + ((t.subs || []).length ? '<div class="meta">' + t.subs.map(lineHtml).join(" · ") + "</div>" : "") + (t.note ? '<div class="note">' + linkify(t.note) + "</div>" : "") +
       '</div><button type="button" class="x" aria-label="Delete forever">×</button></div>');
   });
   $("alist").innerHTML = groups.size ? [...groups].map(([l, rows]) => "<h3>" + esc(l) + "</h3>" + rows.join("")).join("") : '<p class="empty">' + (q ? "No matches." : "Checked tasks land here.") + "</p>";
@@ -694,7 +707,10 @@ $("alist").addEventListener("click", e => {
   if (e.target.closest(".x")) { remember("Deleted from archive"); bury(state.archive.splice(i, 1).map(a => a.id)); }
   else if (e.target.closest(".chk")) {
     state.archive.splice(i, 1);
-    const { subs, doneAt, from, ...p } = t;
+    const { subs, doneAt, from, under, underText, ...p } = t;
+    const home = under && find(under);
+    if (home && !home.t.indent) state.cols[home.c].splice(home.i + blockLen(state.cols[home.c], home.i), 0, Object.assign(p, { indent: 1 }));
+    else
     state.cols[COLS.includes(from) ? from : "todo"].unshift(Object.assign(p, { indent: 0 }), ...(subs || []).map(s => Object.assign(s, { indent: 1 })));
   } else return;
   render(); save();
