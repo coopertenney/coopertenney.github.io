@@ -78,6 +78,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* add note / date / time: small icons on the task's own line, so clicking a task never changes the list's layout */
 .acts{display:flex;flex:none;justify-content:flex-end;width:80px;gap:1px;margin-top:7px;opacity:0}
 .row:hover .acts,.row:focus-within .acts{opacity:1}
+.col:not([data-col=today]) .acts{width:106px}
+.ai.td:hover{color:var(--acc)}
 .ai{position:relative;display:grid;place-items:center;width:26px;height:24px;border-radius:6px;color:var(--sub);padding:0;cursor:pointer}
 .ai:hover{color:var(--ink);background:var(--hov)}
 .ai svg{width:15px;height:15px}
@@ -472,10 +474,11 @@ const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const IND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6a3 3 0 0 0 3 3h12M15 10l4 4-4 4"/></svg>';
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
 const OUTD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M9 8l-4 4 4 4"/></svg>';
 const PE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
 let rendering = false;
-function rowHtml(t, i) {
+function rowHtml(t, i, c) {
   const due = fmtDue(t.due);
   return '<li class="row' + (t.done ? " done" : "") + '" data-id="' + esc(t.id) + '" style="--i:' + (t.indent ? 1 : 0) + '">' +
     '<span class="grip" title="Drag to move" aria-hidden="true">' + GRIP + "</span>" +
@@ -483,7 +486,7 @@ function rowHtml(t, i) {
     '<div class="body"><div class="txt" contenteditable="true" spellcheck="true">' + lineHtml(t) + "</div>" +
     (t.note ? '<div class="nt" tabindex="-1">' + linkify(t.note) + "</div>" : "") +
     (t.due || t.minutes || openTime === t.id ? flHtml(t, due) : "") + "</div>" +
-    actsHtml(t, i) +
+    actsHtml(t, i, c) +
     '<button type="button" class="xd" aria-label="Delete task" title="Delete">×</button></li>';
 }
 // the date / time a task actually has (plus the minutes box right after the clock icon is clicked)
@@ -496,8 +499,9 @@ function flHtml(t, due) {
     "</div>";
 }
 // icons for whatever the task doesn't have yet
-function actsHtml(t, i) {
+function actsHtml(t, i, c) {
   return '<span class="acts">' +
+    (c && c !== "today" ? '<button type="button" class="ai td" data-act="today" title="Move to Today" aria-label="Move to Today">' + SUN + "</button>" : "") +
     (t.note ? "" : '<button type="button" class="ai" data-act="note" title="Add note" aria-label="Add note">' + NOTE + "</button>") +
     (t.due ? "" : '<label class="ai fd" title="Add date">' + CAL + '<input type="date" value="" aria-label="Add date"></label>') +
     (t.minutes ? "" : '<button type="button" class="ai" data-act="time" title="Add time" aria-label="Add time">' + CLOCK + "</button>") +
@@ -508,14 +512,14 @@ function actsHtml(t, i) {
 function settleRow(id) {
   const f = find(id), row = f && document.querySelector('.row[data-id="' + CSS.escape(id) + '"]'); if (!row) return;
   if (openTime === id) openTime = null;
-  const fresh = rowHtml(f.t, f.i); if (row.outerHTML !== fresh) row.outerHTML = fresh;
+  const fresh = rowHtml(f.t, f.i, f.c); if (row.outerHTML !== fresh) row.outerHTML = fresh;
 }
 function render() {
   rendering = true;
   normalize();
   for (const c of COLS) {
     const a = state.cols[c];
-    $("list-" + c).innerHTML = a.map(rowHtml).join("") + '<li><button type="button" class="plus" data-add="' + c + '" aria-label="New task" title="New task"><i>+</i>' + (a.length ? "" : "<span>New task</span>") + "</button></li>";
+    $("list-" + c).innerHTML = a.map((t, i) => rowHtml(t, i, c)).join("") + '<li><button type="button" class="plus" data-add="' + c + '" aria-label="New task" title="New task"><i>+</i>' + (a.length ? "" : "<span>New task</span>") + "</button></li>";
   }
   renderHeads();
   if (!$("arch").hidden) renderArchive();
@@ -636,12 +640,17 @@ cols.addEventListener("click", e => {
   const ai = e.target.closest(".ai[data-act]");
   if (ai) {
     const id = idOf(ai), row = ai.closest(".row"), f = find(id); if (!f) return;
+    if (ai.dataset.act === "today") {
+      remember("Moved to Today");
+      const blk = takeBlock(id); blk[0].indent = 0; state.cols.today.push(...blk);
+      render(); save(); return;
+    }
     if (ai.dataset.act === "note") {
       let nt = row.querySelector(".body > .nt");
       if (!nt) { nt = document.createElement("div"); nt.className = "nt"; nt.tabIndex = -1; row.querySelector(".txt").after(nt); }
       nt.focus();
     } else {
-      openTime = id; rendering = true; row.outerHTML = rowHtml(f.t, f.i); rendering = false;
+      openTime = id; rendering = true; row.outerHTML = rowHtml(f.t, f.i, f.c); rendering = false;
       document.querySelector('.row[data-id="' + CSS.escape(id) + '"] .fm input')?.focus();
     }
     return;
