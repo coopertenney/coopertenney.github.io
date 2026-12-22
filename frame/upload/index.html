@@ -114,7 +114,7 @@ main{padding-top:34px}
   <!-- Step 2: name (once per phone) -->
   <section id="naming" hidden>
     <h1>What's your name?</h1>
-    <p class="sub">Thanks for helping fill Moose and Dude's photo frame ❤️ They'll see your name next to the photos you send.</p>
+    <p class="sub">Moose and Dude will see your name next to the photos you send.</p>
     <form id="nameForm" class="stack" autocomplete="off">
       <input id="nameIn" type="text" autocapitalize="words" enterkeyhint="done" placeholder="Your first name" maxlength="40" aria-label="Your name">
       <button class="primary" type="submit">Save</button>
@@ -128,8 +128,8 @@ main{padding-top:34px}
     <div class="who">Sending as <b id="whoName"></b> · <button class="link" id="changeName" type="button">Change name</button></div>
 
     <div class="notice welcome" id="welcome" hidden>
-      <b>Welcome! 🎄</b>
-      <div>Every photo you send here shows up on Moose and Dude's iPad, and they get a sweet little note that something new arrived. Trips, everyday moments, faces they miss: it all makes their day.</div>
+      <b>How it works</b>
+      <div>Photos you send here show up in Moose and Dude's photo frame on their iPad. They get an email when there's something new.</div>
       <div class="row"><button class="secondary" id="welcomeOk" type="button">Got it</button></div>
     </div>
 
@@ -311,7 +311,7 @@ main{padding-top:34px}
     if (!busy && done.length && !sendable.length) {
       $("doneNote").hidden = false;
       $("doneTitle").textContent = failed.length ? `${describe(done)} sent, ${failed.length} didn't.` : `Done! ${describe(done)} sent.`;
-      $("doneText").textContent = "Thank you! ❤️ Moose and Dude will see them on their frame in a few minutes.";
+      $("doneText").textContent = "Moose and Dude will see them on their frame in a few minutes.";
       $("pickLabel").textContent = "Add more photos";
     } else $("doneNote").hidden = true;
     $("hint").hidden = items.length > 0;
