@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reimbursements</title>
+<meta name="theme-color" content="#f6f5f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1e1e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reimburse">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.svg">
+<style>
+/* Quiet notes-app look, same family as /todo. Phone first; centred column on a laptop. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1e1e1e);--bar:light-dark(#f6f5f3,#262626);--ink:light-dark(#1d1d1f,#f2f2f7);--sub:light-dark(#8a8a8e,#98989d);--line:light-dark(#e6e5e3,#353535);--acc:light-dark(#1f8a4c,#3ccf7a);--accbg:light-dark(#e8f5ed,#1f3328);--red:light-dark(#d93a2b,#ff6b5e);--field:light-dark(#f6f5f3,#2a2a2a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.wrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom,0px) + 40px) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+h1{font-size:28px;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
+#sync{font-size:13px;color:var(--sub)}
+#sync.err{color:var(--red)}
+.sum{background:var(--bar);border-radius:14px;padding:14px 16px;margin-bottom:18px}
+.sum .row{display:flex;align-items:baseline;gap:8px}
+.sum b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.sum span{color:var(--sub);font-size:14px}
+.meter{height:6px;border-radius:3px;background:var(--line);margin:10px 0 6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .3s}
+.sum p{margin:0;color:var(--sub);font-size:13px}
+form{display:grid;gap:10px;margin-bottom:26px}
+label{display:grid;gap:4px;font-size:13px;color:var(--sub);font-weight:500}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid transparent;border-radius:10px;padding:11px 12px;width:100%;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px;text-overflow:ellipsis}
+input[type=date]{min-height:46px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.add{background:var(--acc);color:#fff;font-weight:600;border-radius:10px;padding:12px;font-size:16px}
+.add:disabled{opacity:.5}
+h2{font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+ul{list-style:none;margin:0 0 24px;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+li .t{flex:1}
+li .t div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .d{font-size:13px;color:var(--sub)}
+li .c{font-variant-numeric:tabular-nums;font-weight:500}
+li .x{color:var(--sub);font-size:20px;line-height:1;width:32px;height:32px;border-radius:8px}
+li .x:hover{color:var(--red)}
+.empty{color:var(--sub);font-size:14px;padding:6px 0 18px;margin:0}
+details{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .t{flex:1}
+summary .c{font-variant-numeric:tabular-nums;font-weight:500}
+.pill{font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:var(--field);color:var(--sub)}
+.pill.paid{background:var(--accbg);color:var(--acc)}
+button.pill{color:var(--ink)}
+details ul{margin:0 0 8px;padding-left:10px}
+details li{padding:6px 0;border:0;font-size:14px}
+.bank{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub);border-top:1px solid var(--line);padding-top:14px;margin-top:8px;flex-wrap:wrap}
+.bank .grow{flex:1}
+.lk{color:var(--acc);font-weight:500}
+.lk.dim{color:var(--sub);font-weight:400}
+.auth{display:grid;gap:10px;margin-top:20vh}
+.auth p{margin:0;color:var(--sub);font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 16px;font-size:14px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgb(0 0 0/.25);max-width:calc(100vw - 32px);z-index:9}
+.toast button{color:var(--acc);font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="authView" class="auth" hidden>
+    <h1>Reimbursements</h1>
+    <p>Sign in with the same account as your todo app.</p>
+    <input id="aEmail" type="email" autocomplete="username" placeholder="Email">
+    <input id="aPass" type="password" autocomplete="current-password" placeholder="Password">
+    <button class="add" id="aGo">Sign in</button>
+    <p id="aMsg"></p>
+  </section>
+
+  <main id="appView" hidden>
+    <header><h1>Reimbursements</h1><span id="sync"></span></header>
+
+    <div class="sum">
+      <div class="row"><b id="unsentTotal">$0.00</b><span>not sent yet</span></div>
+      <div class="meter"><i id="meter" style="width:0"></i></div>
+      <p id="sumNote">Dad gets an email once this passes $400.</p>
+    </div>
+
+    <form id="addForm" autocomplete="off">
+      <label>From Wells Fargo
+        <select id="pick"><option value="">Pick a purchase…</option></select>
+      </label>
+      <label>Expense<input id="fExpense" placeholder="What it was for" required></label>
+      <div class="two">
+        <label>Cost<input id="fCost" inputmode="decimal" placeholder="0.00" required></label>
+        <label>Date<input id="fDate" type="date" required></label>
+      </div>
+      <button class="add" id="addBtn">Add expense</button>
+    </form>
+
+    <h2>Not sent yet</h2>
+    <ul id="unsent"></ul>
+
+    <h2 id="sentHead" hidden>Sent to Dad</h2>
+    <div id="sent"></div>
+
+    <div class="bank">
+      <span class="grow" id="bankText">Checking bank connection…</span>
+      <button class="lk" id="linkBtn" hidden>Connect Wells Fargo</button>
+      <button class="lk dim" id="outBtn">Sign out</button>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = "https://riqalijyhcgwancvcjci.supabase.co", SB_KEY = "sb_publishable_s_9j1dfybmJ5nvOx9mOPrA_CvAEsEWs";
+const PLAID_JS = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
+const SKIP = new Set(["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS", "BANK_FEES", "INCOME"]);
+const $ = id => document.getElementById(id);
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "reimburse-auth" } });
+
+let txns = [], items = [], batches = [], threshold = 400, linked = false;
+
+const money = n => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = () => dkey(new Date());
+const nice = (s, year) => new Date(s + "T12:00:00").toLocaleDateString("en-US", year ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const cutoff = () => { const d = new Date(); d.setMonth(d.getMonth() - 2); return dkey(d); };
+
+let toastTimer;
+function toast(msg, undo) {
+  $("toastMsg").textContent = msg;
+  $("toastUndo").hidden = !undo;
+  $("toastUndo").onclick = () => { $("toast").hidden = true; undo(); };
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").hidden = true, undo ? 6000 : 3500);
+}
+function syncMsg(text, err) { $("sync").textContent = text; $("sync").classList.toggle("err", !!err); }
+
+async function fn(action, extra = {}) {
+  const { data, error } = await sb.functions.invoke("reimburse", { body: { action, ...extra } });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  return data;
+}
+
+// ---------- data ----------
+async function load() {
+  const [t, i, b] = await Promise.all([
+    sb.from("reimb_txns").select("*").gte("spent_on", cutoff()).order("spent_on", { ascending: false }),
+    sb.from("reimb_items").select("*").order("spent_on", { ascending: false }),
+    sb.from("reimb_batches").select("*").order("sent_at", { ascending: false }),
+  ]);
+  const err = t.error || i.error || b.error;
+  if (err) { syncMsg("Couldn't load", true); console.error(err); return; }
+  txns = t.data; items = i.data; batches = b.data;
+  render();
+}
+
+function render() {
+  // dropdown: purchases not yet claimed (a posted charge counts as claimed if its pending version was)
+  const claimed = new Set(items.map(x => x.txn_id).filter(Boolean));
+  const open = txns.filter(t => t.amount > 0 && !SKIP.has(t.category) && !claimed.has(t.txn_id) && !(t.pending_txn_id && claimed.has(t.pending_txn_id)));
+  const keep = $("pick").value;
+  $("pick").innerHTML = `<option value="">${txns.length ? `Pick a purchase… (${open.length})` : "No purchases yet — type it in below"}</option>` +
+    open.map(t => `<option value="${esc(t.txn_id)}">${nice(t.spent_on)} · ${esc(t.name)} · ${money(t.amount)}${t.pending ? " (pending)" : ""}</option>`).join("");
+  if (open.some(t => t.txn_id === keep)) $("pick").value = keep;
+
+  const unsent = items.filter(x => x.status === "unsent");
+  const total = unsent.reduce((s, x) => s + Number(x.cost), 0);
+  $("unsentTotal").textContent = money(total);
+  $("meter").style.width = Math.min(100, total / threshold * 100) + "%";
+  $("sumNote").textContent = total > threshold ? "Over the limit. Sending to Dad…" : `Dad gets an email once this passes ${money(threshold).replace(".00", "")}. ${money(threshold - total)} to go.`;
+
+  $("unsent").innerHTML = unsent.length ? unsent.map(x => `<li><div class="t"><div>${esc(x.expense)}</div><div class="d">${nice(x.spent_on, true)}</div></div><span class="c">${money(x.cost)}</span><button class="x" data-del="${x.id}" aria-label="Delete">×</button></li>`).join("")
+    : `<li class="empty" style="border:0">Nothing waiting.</li>`;
+
+  $("sentHead").hidden = !batches.length;
+  $("sent").innerHTML = batches.map(b => {
+    const rows = items.filter(x => x.batch_id === b.id);
+    const sentOn = new Date(b.sent_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const paid = b.paid_at ? `<span class="pill paid">Paid</span>` : `<button class="pill" data-paid="${b.id}">Mark paid</button>`;
+    return `<details><summary><span class="t">${sentOn}<div class="d">${rows.length} item${rows.length === 1 ? "" : "s"}</div></span><span class="c">${money(b.total)}</span>${paid}</summary>
+      <ul>${rows.map(x => `<li><div class="t"><div>${esc(x.expense)}</div><div class="d">${nice(x.spent_on, true)}</div></div><span class="c">${money(x.cost)}</span></li>`).join("")}</ul></details>`;
+  }).join("");
+}
+
+// ---------- add / delete / paid ----------
+$("pick").onchange = () => {
+  const t = txns.find(t => t.txn_id === $("pick").value);
+  if (!t) return;
+  $("fExpense").value = t.name;
+  $("fCost").value = Number(t.amount).toFixed(2);
+  $("fDate").value = t.spent_on;
+  $("fExpense").focus();
+};
+
+$("addForm").onsubmit = async e => {
+  e.preventDefault();
+  const cost = Math.round(parseFloat($("fCost").value.replace(/[$,\s]/g, "")) * 100) / 100;
+  const expense = $("fExpense").value.trim();
+  if (!expense) return $("fExpense").focus();
+  if (!(cost > 0)) { toast("Cost needs to be a number above 0"); return $("fCost").focus(); }
+  const row = { expense, cost, spent_on: $("fDate").value || today(), txn_id: $("pick").value || null };
+  $("addBtn").disabled = true;
+  const { error } = await sb.from("reimb_items").insert(row);
+  $("addBtn").disabled = false;
+  if (error) { toast(error.code === "23505" ? "That purchase is already added" : "Couldn't save: " + error.message); return; }
+  $("addForm").reset(); $("fDate").value = today();
+  await load();
+  checkSend();
+};
+
+async function checkSend() {
+  try {
+    const r = await fn("check");
+    if (r.sent) { toast(`Emailed Dad ${money(r.total)} (${r.count} items)`); await load(); }
+  } catch (err) { toast("Email didn't send: " + err.message + ". It'll retry next time."); render(); }
+}
+
+document.addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    const x = items.find(i => i.id === del.dataset.del);
+    const { data: gone, error } = await sb.from("reimb_items").delete().eq("id", x.id).select("id");
+    if (error) return toast("Couldn't delete: " + error.message);
+    await load();
+    if (!gone?.length) return toast("Already emailed to Dad, so it can't be deleted");
+    toast(`Deleted ${x.expense}`, async () => {
+      await sb.from("reimb_items").insert({ expense: x.expense, cost: x.cost, spent_on: x.spent_on, txn_id: x.txn_id });
+      await load();
+    });
+    return;
+  }
+  const paid = e.target.closest("[data-paid]");
+  if (paid) {
+    e.preventDefault();
+    const { error } = await sb.from("reimb_batches").update({ paid_at: new Date().toISOString() }).eq("id", paid.dataset.paid);
+    if (error) return toast("Couldn't update: " + error.message);
+    await load();
+  }
+});
+
+// ---------- bank (Plaid) ----------
+async function bankStatus() {
+  try {
+    const s = await fn("status");
+    threshold = s.threshold || 400;
+    const b = s.banks[0];
+    $("bankText").textContent = b ? `${b.institution || "Bank"} connected${s.sandbox ? " (test bank)" : ""}` : "No bank connected yet.";
+    $("linkBtn").hidden = !!b;
+    return linked = !!b;
+  } catch (err) { $("bankText").textContent = "Bank: " + err.message; return false; }
+}
+
+async function sync() {
+  syncMsg("Syncing…");
+  try { await fn("sync"); await load(); syncMsg("Synced " + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })); }
+  catch (err) { syncMsg("Sync failed", true); console.error(err); }
+}
+
+function loadPlaid() {
+  return window.Plaid ? Promise.resolve() : new Promise((ok, bad) => { const s = document.createElement("script"); s.src = PLAID_JS; s.onload = ok; s.onerror = () => bad(new Error("Couldn't load Plaid")); document.head.append(s); });
+}
+
+async function openLink(token, redirectUri) {
+  await loadPlaid();
+  const handler = Plaid.create({
+    token,
+    receivedRedirectUri: redirectUri,
+    onSuccess: async (public_token, meta) => {
+      try { localStorage.removeItem("reimb-link-token"); } catch {}
+      if (redirectUri) history.replaceState(null, "", location.pathname);
+      syncMsg("Connecting…");
+      try { await fn("exchange", { public_token, institution: meta.institution?.name }); await bankStatus(); await load(); syncMsg("Connected"); }
+      catch (err) { syncMsg("Connect failed", true); toast(err.message); }
+    },
+    onExit: err => { if (err) toast("Plaid: " + (err.display_message || err.error_message || err.error_code)); },
+  });
+  handler.open();
+}
+
+$("linkBtn").onclick = async () => {
+  try {
+    const { link_token } = await fn("link_token");
+    try { localStorage.setItem("reimb-link-token", link_token); } catch {}
+    await openLink(link_token);
+  } catch (err) { toast(err.message); }
+};
+
+// ---------- auth + start ----------
+$("aGo").onclick = async () => {
+  $("aMsg").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("aEmail").value.trim(), password: $("aPass").value });
+  if (error) $("aMsg").textContent = error.message;
+};
+$("aPass").onkeydown = e => { if (e.key === "Enter") $("aGo").click(); };
+$("outBtn").onclick = () => sb.auth.signOut();
+
+let started = false;
+async function start() {
+  if (started) return; started = true;
+  $("fDate").value = today();
+  await load();
+  // Coming back from Wells Fargo's sign-in page (phone OAuth flow)
+  if (new URLSearchParams(location.search).has("oauth_state_id")) {
+    let tok = null; try { tok = localStorage.getItem("reimb-link-token"); } catch {}
+    if (tok) { openLink(tok, location.href); return; }
+  }
+  if (await bankStatus()) sync();
+  checkSend(); // catches a send that failed earlier
+}
+
+sb.auth.onAuthStateChange((ev, session) => {
+  $("authView").hidden = !!session;
+  $("appView").hidden = !session;
+  if (session) start(); else started = false;
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && started && linked) sync(); });
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
