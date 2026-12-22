@@ -30,8 +30,6 @@ h1{font-size:28px;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
 .sum .row{display:flex;align-items:baseline;gap:8px}
 .sum b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .sum span{color:var(--sub);font-size:14px}
-.meter{height:6px;border-radius:3px;background:var(--line);margin:10px 0 2px;overflow:hidden}
-.meter i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .3s}
 form{display:grid;gap:10px;margin-bottom:26px}
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid transparent;border-radius:10px;padding:11px 12px;width:100%;appearance:none;-webkit-appearance:none}
 select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px;text-overflow:ellipsis}
@@ -83,8 +81,7 @@ details li{padding:6px 0;border:0;font-size:14px}
     <header><h1>Reimbursements</h1><span id="sync"></span></header>
 
     <div class="sum">
-      <div class="row"><b id="unsentTotal">$0.00</b><span id="ofTotal">/ $500</span></div>
-      <div class="meter"><i id="meter" style="width:0"></i></div>
+      <div class="row"><b id="unsentTotal">$0.00</b></div>
     </div>
 
     <form id="addForm" autocomplete="off">
@@ -120,7 +117,7 @@ const SKIP = new Set(["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS", "BANK_FEES
 const $ = id => document.getElementById(id);
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "reimburse-auth" } });
 
-let txns = [], items = [], batches = [], threshold = 500, linked = false;
+let txns = [], items = [], batches = [], linked = false;
 
 const money = n => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -176,8 +173,6 @@ function render() {
   const unsent = items.filter(x => x.status === "unsent");
   const total = unsent.reduce((s, x) => s + Number(x.cost), 0);
   $("unsentTotal").textContent = money(total);
-  $("meter").style.width = Math.min(100, total / threshold * 100) + "%";
-  $("ofTotal").textContent = "/ " + money(threshold).replace(".00", "");
 
   $("unsent").innerHTML = unsent.length ? unsent.map(x => `<li><div class="t"><div>${esc(x.expense)}</div><div class="d">${nice(x.spent_on, true)}</div></div><span class="c">${money(x.cost)}</span><button class="x" data-del="${x.id}" aria-label="Delete">×</button></li>`).join("")
     : "";
@@ -245,7 +240,6 @@ document.addEventListener("click", async e => {
 async function bankStatus() {
   try {
     const s = await fn("status");
-    threshold = s.threshold || 400;
     const b = s.banks[0];
     $("linkBtn").hidden = !!b;
     return linked = !!b;
