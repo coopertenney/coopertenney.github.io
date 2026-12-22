@@ -1,5 +1,5 @@
 // coopertenney.org/reimburse: cache the app shell so it opens instantly from the home screen.
-const CACHE = "reimburse-shell-v5";
+const CACHE = "reimburse-shell-v6";
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.svg", LIB];
 

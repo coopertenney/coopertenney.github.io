@@ -134,13 +134,13 @@ const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); ret
 const cutoff = () => { const d = new Date(); d.setMonth(d.getMonth() - 2); return dkey(d); };
 
 let toastTimer;
-function toast(msg, undo) {
+function toast(msg, undo, ms) {
   $("toastMsg").textContent = msg;
   $("toastUndo").hidden = !undo;
   $("toastUndo").onclick = () => { $("toast").hidden = true; undo(); };
   $("toast").hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").hidden = true, undo ? 6000 : 3500);
+  toastTimer = setTimeout(() => $("toast").hidden = true, ms || (undo ? 6000 : 3500));
 }
 function syncMsg(text, err) { $("sync").textContent = text; $("sync").classList.toggle("err", !!err); }
 
@@ -189,7 +189,7 @@ function render() {
   const batchHtml = b => {
     const rows = items.filter(x => x.batch_id === b.id);
     const sentOn = new Date(b.sent_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    const paid = b.paid_at ? "" : `<button class="pill" data-paid="${b.id}">Mark paid</button>`;
+    const paid = b.paid_at ? "" : `<button class="pill" data-paid="${b.id}">Paid</button>`;
     return `<details><summary><span class="t">${sentOn}</span><span class="c">${money(b.total)}</span>${paid}</summary>
       <ul>${rows.map(x => `<li><div class="t"><div>${esc(x.expense)}</div><div class="d">${nice(x.spent_on, true)}</div></div><span class="c">${money(x.cost)}</span></li>`).join("")}</ul></details>`;
   };
@@ -242,9 +242,15 @@ document.addEventListener("click", async e => {
   const paid = e.target.closest("[data-paid]");
   if (paid) {
     e.preventDefault();
-    const { error } = await sb.from("reimb_batches").update({ paid_at: new Date().toISOString() }).eq("id", paid.dataset.paid);
+    const id = paid.dataset.paid;
+    const { error } = await sb.from("reimb_batches").update({ paid_at: new Date().toISOString() }).eq("id", id);
     if (error) return toast(error.message);
     await load();
+    toast("Paid", async () => {
+      const { error: e2 } = await sb.from("reimb_batches").update({ paid_at: null }).eq("id", id);
+      if (e2) return toast(e2.message);
+      await load();
+    }, 10000);
   }
 });
 
