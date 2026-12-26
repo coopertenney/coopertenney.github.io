@@ -20,7 +20,7 @@
    COLOUR white paper, graphite ink, notes yellow for checks; charcoal at night
    TYPE system San Francisco, bold note titles
    LAYOUT laptop: three equal columns under a slim toolbar; phone: swipe between columns */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1e1e1e);--bar:light-dark(#f6f5f3,#262626);--ink:light-dark(#1d1d1f,#f2f2f7);--sub:light-dark(#8a8a8e,#98989d);--line:light-dark(#e6e5e3,#353535);--acc:light-dark(#e0a400,#ffc60a);--ring:light-dark(#c4c4c8,#5c5c60);--red:light-dark(#d93a2b,#ff6b5e);--hov:light-dark(#f4f3f0,#2a2a2a);--pop:light-dark(#fff,#2c2c2e)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1e1e1e);--bar:light-dark(#f6f5f3,#262626);--ink:light-dark(#1d1d1f,#f2f2f7);--sub:light-dark(#8a8a8e,#98989d);--line:light-dark(#e6e5e3,#353535);--acc:light-dark(#e0a400,#ffc60a);--ring:light-dark(#c4c4c8,#5c5c60);--red:light-dark(#d93a2b,#ff6b5e);--today:light-dark(#0a6cff,#4a9dff);--hov:light-dark(#f4f3f0,#2a2a2a);--pop:light-dark(#fff,#2c2c2e)}
 :root{--h:48px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -124,6 +124,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 @media (hover:hover){.row:hover .fx{display:inline-block}}
 @media (hover:hover) and (pointer:fine){.fi{display:none!important}}
 .seg button.drop{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--ink)}
+/* a dated task gets a blue outline that starts faint a week out and reaches full blue on the day (--s is the strength) */
+.row.soon{outline:2px solid color-mix(in srgb,var(--today) var(--s),transparent);outline-offset:1px;border-radius:9px;margin:10px 0 10px calc(var(--i,0)*28px);padding-left:0}
+.row.soon .body{border-bottom-color:transparent}
 .row.dragging{opacity:.3}
 .add{display:flex;align-items:center;gap:8px;padding:9px 0 9px 22px;color:var(--sub);cursor:text;width:100%;text-align:left}
 .add i{width:20px;height:20px;border-radius:50%;border:1.5px dashed var(--ring);flex:none}
@@ -408,7 +411,7 @@ function fmtDue(due) {
   const wd = d.toLocaleDateString(undefined, { weekday: "short" });
   const md = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const label = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : diff > 1 && diff < 7 ? wd : md;
-  return { label, over: diff < 0 };
+  return { label, diff, over: diff < 0 };
 }
 function linkify(text) {
   return String(text).split(/(https?:\/\/\S+)/g).map(p => {
@@ -490,8 +493,8 @@ const OUTD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const PE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
 let rendering = false;
 function rowHtml(t, i, c) {
-  const due = fmtDue(t.due);
-  return '<li class="row' + (t.done ? " done" : "") + '" data-id="' + esc(t.id) + '" style="--i:' + (t.indent ? 1 : 0) + '">' +
+  const due = fmtDue(t.due), soon = due && due.diff >= 0 && due.diff <= 7;
+  return '<li class="row' + (t.done ? " done" : "") + (soon ? " soon" : "") + '" data-id="' + esc(t.id) + '" style="--i:' + (t.indent ? 1 : 0) + (soon ? ";--s:" + (due.diff ? 84 - due.diff * 10 : 100) + "%" : "") + '">' +
     '<span class="grip" title="Drag to move" aria-hidden="true">' + GRIP + "</span>" +
     '<button type="button" class="chk' + (t.done ? " on" : "") + '" aria-label="' + (t.done ? "Mark not done" : "Complete") + '"></button>' +
     '<div class="body"><div class="txt" contenteditable="true" spellcheck="true">' + lineHtml(t) + "</div>" +
