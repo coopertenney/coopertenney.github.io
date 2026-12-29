@@ -27,7 +27,7 @@ h1{font-size:28px;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
 #sync{font-size:13px;color:var(--sub)}
 #sync.err{color:var(--red)}
 .sum{background:var(--bar);border-radius:14px;padding:14px 16px;margin-bottom:18px}
-.sum .row{display:flex;align-items:baseline;gap:8px}
+.sum .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sum b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .sum span{color:var(--sub);font-size:14px}
 form{display:grid;gap:10px;margin-bottom:26px}
@@ -37,6 +37,7 @@ input[type=date]{min-height:46px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .add{background:var(--acc);color:#fff;font-weight:600;border-radius:10px;padding:12px;font-size:16px}
 .add:disabled{opacity:.5}
+.sum .add{padding:9px 14px;font-size:15px;white-space:nowrap}
 h2{font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
 ul{list-style:none;margin:0 0 24px;padding:0}
 li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -88,7 +89,7 @@ details li{padding:6px 0;border:0;font-size:14px}
     <header><h1>Reimbursements</h1><span id="sync"></span></header>
 
     <div class="sum">
-      <div class="row"><b id="unsentTotal">$0.00</b></div>
+      <div class="row"><b id="unsentTotal">$0.00</b><button class="add" id="sendBtn" hidden>Send now</button></div>
     </div>
 
     <form id="addForm" autocomplete="off">
@@ -182,7 +183,7 @@ function render() {
 
   $("unsent").innerHTML = unsent.length ? unsent.map(x => `<li><div class="t"><div>${esc(x.expense)}</div><div class="d">${nice(x.spent_on, true)}</div></div><span class="c">${money(x.cost)}</span><button class="x" data-del="${x.id}" aria-label="Delete">×</button></li>`).join("")
     : "";
-  $("unsentBox").hidden = !unsent.length;
+  $("unsentBox").hidden = $("sendBtn").hidden = !unsent.length;
   $("unsentCount").textContent = unsent.length;
 
   // Unpaid batches stay visible; paid ones fold into one collapsed "Paid" row.
@@ -253,6 +254,18 @@ document.addEventListener("click", async e => {
     }, 10000);
   }
 });
+
+// ---------- send now ----------
+$("sendBtn").onclick = async () => {
+  if (!confirm(`Email Dad ${$("unsentTotal").textContent} now?`)) return;
+  $("sendBtn").disabled = true; $("sendBtn").textContent = "Sending…";
+  try {
+    const r = await fn("send_now");
+    toast(r.sent ? `Sent ${money(r.total)}` : "Nothing to send");
+  } catch (err) { toast(err.message); console.error(err); }
+  await load();
+  $("sendBtn").disabled = false; $("sendBtn").textContent = "Send now";
+};
 
 // ---------- bank (Plaid) ----------
 async function bankStatus() {
