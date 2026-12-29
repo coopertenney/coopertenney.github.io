@@ -269,6 +269,19 @@ async function sync() {
   catch (err) { syncMsg("Sync failed", true); console.error(err); }
 }
 
+// On open: ask Plaid to pull fresh data from Wells Fargo (server limits this to once an hour),
+// then sync again a few times while Plaid works, so new purchases show up without reopening.
+let resync = [];
+async function freshen() {
+  sync();
+  try {
+    const r = await fn("refresh");
+    if (!r.refresh?.includes("ok")) return;
+    resync.forEach(clearTimeout);
+    resync = [20e3, 60e3, 150e3].map(ms => setTimeout(() => { if (!document.hidden) sync(); }, ms));
+  } catch (err) { console.error(err); }
+}
+
 function loadPlaid() {
   return window.Plaid ? Promise.resolve() : new Promise((ok, bad) => { const s = document.createElement("script"); s.src = PLAID_JS; s.onload = ok; s.onerror = () => bad(new Error("Couldn't load Plaid")); document.head.append(s); });
 }
@@ -316,7 +329,7 @@ async function start() {
     let tok = null; try { tok = localStorage.getItem("reimb-link-token"); } catch {}
     if (tok) { openLink(tok, location.href); return; }
   }
-  if (await bankStatus()) sync();
+  if (await bankStatus()) freshen();
 }
 
 sb.auth.onAuthStateChange((ev, session) => {
@@ -324,7 +337,7 @@ sb.auth.onAuthStateChange((ev, session) => {
   $("appView").hidden = !session;
   if (session) start(); else started = false;
 });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && started && linked) sync(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && started && linked) freshen(); });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
