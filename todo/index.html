@@ -124,9 +124,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 @media (hover:hover){.row:hover .fx{display:inline-block}}
 @media (hover:hover) and (pointer:fine){.fi{display:none!important}}
 .seg button.drop{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--ink)}
-/* a dated task gets a blue outline that starts faint a week out and reaches full blue on the day (--s is the strength) */
-.row.soon{outline:2px solid color-mix(in srgb,var(--today) var(--s),transparent);outline-offset:1px;border-radius:9px;margin:10px 0 10px calc(var(--i,0)*28px);padding-left:0}
-.row.soon .body{border-bottom-color:transparent}
+/* the date tag gets a blue outline that starts faint a week out and reaches full blue on the day (--s is the strength) */
+.row.soon .f.fd{border-color:transparent;box-shadow:0 0 0 2px color-mix(in srgb,var(--today) var(--s),transparent)}
 .row.dragging{opacity:.3}
 .add{display:flex;align-items:center;gap:8px;padding:9px 0 9px 22px;color:var(--sub);cursor:text;width:100%;text-align:left}
 .add i{width:20px;height:20px;border-radius:50%;border:1.5px dashed var(--ring);flex:none}
