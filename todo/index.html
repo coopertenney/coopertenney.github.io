@@ -127,7 +127,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .fc{background:color-mix(in srgb,var(--c) 14%,var(--bg));border-color:transparent;color:var(--ink)}
 .fc i,.clp i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
 .fc span{overflow:hidden;text-overflow:ellipsis;max-width:16em}
-.clp{position:fixed;z-index:40;width:230px;background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgb(0 0 0/.18);padding:6px;display:grid;gap:2px;font-size:15px}
+.clp{position:fixed;z-index:40;width:230px;background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgb(0 0 0/.18);padding:6px;display:grid;gap:2px;font-size:15px;max-height:min(460px,calc(100dvh - 16px));overflow-y:auto}
 .clp button{display:flex;align-items:center;gap:10px;min-height:36px;padding:6px 10px;border-radius:7px;text-align:left}
 .clp button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clp button:hover{background:var(--hov)}
@@ -460,11 +460,12 @@ function takeBlock(id) {
   const arr = state.cols[f.c];
   return arr.splice(f.i, blockLen(arr, f.i));
 }
-// classes: four slots per quarter. t.cls holds a class id; last quarter's classes stay in the list marked old, so their tasks keep the right name
-const CCOL = ["#af52de", "#34c759", "#ff9500", "#ff2d55"];
-const classAt = k => state.classes.find(c => !c.old && c.slot === k);
+// classes: as many as wanted. slot sets a class's place and color. t.cls holds a class id; last quarter's classes stay in the list marked old, so their tasks keep the right name
+const CCOL = ["#af52de", "#34c759", "#ff9500", "#ff2d55", "#007aff", "#00a8a0", "#a2845e", "#e6b800", "#5856d6", "#8e8e93"];
+const nowClasses = () => state.classes.filter(c => !c.old && c.name).sort((a, b) => a.slot - b.slot);
+const freeSlot = list => { let k = 0; while (list.some(c => !c.old && c.name && c.slot === k)) k++; return k; };
 const classOf = t => state.classes.find(c => c.id === t.cls && c.name);
-const classColor = c => CCOL[c.slot] || "#8e8e93";
+const classColor = c => CCOL[c.slot % CCOL.length] || "#8e8e93";
 let freshId = null, openTime = null;
 function normalize() {
   // at most one empty task per list: the one being typed in (or just created); other blanks go
@@ -777,16 +778,19 @@ function placeClp() {
 }
 function openClp(el, id, keys) {
   clpId = id; clpAt = el.getBoundingClientRect(); $("clp").hidden = false;
-  if (!id || ![0, 1, 2, 3].some(k => classAt(k)?.name)) return editClasses();
+  if (!id || !nowClasses().length) return editClasses();
   const cur = find(id)?.t.cls;
-  $("clp").innerHTML = [0, 1, 2, 3].map(classAt).filter(c => c?.name).map(c => '<button type="button" data-pick="' + esc(c.id) + '" aria-pressed="' + (c.id === cur) + '" style="--c:' + classColor(c) + '"><i></i><span>' + esc(c.name) + "</span></button>").join("") +
+  $("clp").innerHTML = nowClasses().map(c => '<button type="button" data-pick="' + esc(c.id) + '" aria-pressed="' + (c.id === cur) + '" style="--c:' + classColor(c) + '"><i></i><span>' + esc(c.name) + "</span></button>").join("") +
     '<button type="button" class="ce" data-ce="edit">Edit classes</button>';
+  $("clp").scrollTop = 0;
   placeClp(); if (keys) $("clp").querySelector("button").focus();
 }
+// one line per class plus an empty one to add the next
+const classLine = c => '<label style="--c:' + classColor(c || { slot: freeSlot(state.classes) }) + '"><i></i><input' + (c ? ' data-cid="' + esc(c.id) + '"' : "") + ' maxlength="40" value="' + esc(c ? c.name : "") + '" placeholder="Add a class" aria-label="Class name" autocomplete="off"></label>';
 function editClasses() {
-  $("clp").innerHTML = "<h3>This quarter's classes</h3>" + [0, 1, 2, 3].map(k => '<label style="--c:' + CCOL[k] + '"><i></i><input data-slot="' + k + '" maxlength="40" value="' + esc(classAt(k)?.name || "") + '" placeholder="Class ' + (k + 1) + '" aria-label="Class ' + (k + 1) + '" autocomplete="off"></label>').join("") +
-    '<div class="cr"><button type="button" class="ce" data-ce="new" title="Clear all four. Tasks keep their old class.">New quarter</button><button type="button" class="ce" data-ce="done">Done</button></div>';
-  placeClp(); $("clp").querySelector("input").focus();
+  $("clp").innerHTML = "<h3>This quarter's classes</h3>" + nowClasses().map(classLine).join("") + classLine() +
+    '<div class="cr"><button type="button" class="ce" data-ce="new" title="Clear the list. Tasks keep their old class.">New quarter</button><button type="button" class="ce" data-ce="done">Done</button></div>';
+  placeClp(); $("clp").querySelector("input:not([data-cid])").focus();
 }
 function closeClp() { if ($("clp").hidden) return; $("clp").hidden = true; clpId = null; if (!editing()) render(); applyPending(); }
 $("clsBtn").onclick = e => { if ($("clp").hidden) openClp(e.currentTarget, null); else closeClp(); };
@@ -805,17 +809,21 @@ $("clp").addEventListener("click", e => {
   } else {
     // finished naming: go back to the task's choices if the picker was opened from a task
     const id = clpId, el = id && document.querySelector('.row[data-id="' + CSS.escape(id) + '"]');
-    if (el && [0, 1, 2, 3].some(k => classAt(k)?.name)) openClp({ getBoundingClientRect: () => clpAt }, id); else closeClp();
+    if (el && nowClasses().length) openClp({ getBoundingClientRect: () => clpAt }, id); else closeClp();
   }
 });
 $("clp").addEventListener("input", e => {
-  const k = Number(e.target.dataset.slot), name = e.target.value.trim(); let c = classAt(k);
-  if (!c) { if (!name) return; state.classes.push(c = { id: uid(), slot: k }); }
+  const el = e.target, name = el.value.trim(); let c = state.classes.find(x => x.id === el.dataset.cid);
+  if (!c) {
+    if (!name) return;
+    state.classes.push(c = { id: uid(), slot: freeSlot(state.classes), name }); el.dataset.cid = c.id;
+    if (!$("clp").querySelector("input:not([data-cid])")) { el.closest("label").insertAdjacentHTML("afterend", classLine()); placeClp(); $("clp").querySelector("input:not([data-cid])").scrollIntoView({ block: "nearest" }); }
+  }
   c.name = name; save();
 });
 $("clp").addEventListener("keydown", e => {
   if (e.key !== "Enter" || !e.target.matches("input") || e.isComposing) return;
-  e.preventDefault(); const next = $("clp").querySelector('[data-slot="' + (Number(e.target.dataset.slot) + 1) + '"]');
+  e.preventDefault(); const next = e.target.closest("label").nextElementSibling?.querySelector("input");
   if (next) next.focus(); else $("clp").querySelector('[data-ce="done"]').click();
 });
 document.addEventListener("pointerdown", e => { if (!$("clp").hidden && !e.target.closest("#clp,[data-cls],#clsBtn")) closeClp(); });
@@ -961,7 +969,6 @@ function parseIcs(text) {
 }
 // "W27-CS-124-01" and "CS 124: NLP" both give CS124
 const courseKeys = s => [...String(s).toUpperCase().replace(/&/g, "").matchAll(/(?<![A-Z])([A-Z]{2,8})[\s_-]*0*(\d{1,3}[A-Z]{0,2})(?![0-9A-Z])/g)].map(m => m[1] + m[2]);
-const nowClasses = () => [0, 1, 2, 3].map(classAt).filter(c => c?.name);
 function courseClass(course) {
   const m = state.courseMap[course]; if (m === "-") return "-";
   const cs = nowClasses(), set = cs.find(c => c.id === m); if (set) return set.id;
@@ -992,7 +999,7 @@ function renderWork() {
     const z = addDays(a, 6), groups = new Map();
     for (const c of state.classes) if (c.name) groups.set(c.id, []);
     for (const w of all) if (w.due >= a && w.due <= z) { const k = w.cls && groups.has(w.cls) ? w.cls : "?" + (w.course || ""); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
-    const html = [...groups].filter(g => g[1].length).sort((x, y) => (state.classes.find(c => c.id === x[0])?.slot ?? 9) - (state.classes.find(c => c.id === y[0])?.slot ?? 9)).map(([k, ws]) => {
+    const html = [...groups].filter(g => g[1].length).sort((x, y) => (state.classes.find(c => c.id === x[0])?.slot ?? 1e9) - (state.classes.find(c => c.id === y[0])?.slot ?? 1e9)).map(([k, ws]) => {
       const c = state.classes.find(x => x.id === k);
       return '<div><h4 style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span>' + esc(c ? c.name : ws[0].course || "No class") + "</span>" +
         (!c && ws[0].course ? '<select data-course="' + esc(ws[0].course) + '" aria-label="Class for ' + esc(ws[0].course) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + '<option value="-">Hide this course</option></select>' : "") + "</h4>" + ws.map(workHtml).join("") + "</div>";
@@ -1140,7 +1147,7 @@ function cwdHtml(mode, msg) {
   } else if (!cs.length) {
     d.innerHTML = '<h3>Add syllabus</h3><p>Name this quarter\'s classes first, so the work can be grouped by class.</p><button type="button" class="go" data-d="classes">Name classes</button>';
   } else {
-    d.innerHTML = "<h3>Syllabuses</h3><p>Add as many as you like for each class.</p>" + cs.map(c => { const n = state.work.filter(w => w.cls === c.id).length; return '<div class="cr" style="--c:' + classColor(c) + '"><i></i><span>' + esc(c.name) + (n ? " <small>" + n + (n === 1 ? " item" : " items") + "</small>" : "") + '</span><button type="button" data-d="pick" data-c="' + esc(c.id) + '">' + (n ? "Add more" : "Add") + "</button></div>"; }).join("") + (cs.length < 4 ? '<button type="button" class="lk" data-d="classes">Name more classes</button>' : "") + m;
+    d.innerHTML = "<h3>Syllabuses</h3><p>Add as many as you like for each class.</p>" + cs.map(c => { const n = state.work.filter(w => w.cls === c.id).length; return '<div class="cr" style="--c:' + classColor(c) + '"><i></i><span>' + esc(c.name) + (n ? " <small>" + n + (n === 1 ? " item" : " items") + "</small>" : "") + '</span><button type="button" data-d="pick" data-c="' + esc(c.id) + '">' + (n ? "Add more" : "Add") + "</button></div>"; }).join("") + '<button type="button" class="lk" data-d="classes">Add or rename classes</button>' + m;
   }
 }
 // which class each Canvas course belongs to; matched by course number, changeable here
@@ -1613,7 +1620,7 @@ function mergeBoards(win, lose) {
     const same = win.classes.find(x => x.id === c.id);
     if (same) { if (c.old) same.old = true; }
   }
-  for (const c of lose.classes) if (!win.classes.some(x => x.id === c.id)) win.classes.push(!c.old && win.classes.some(x => !x.old && x.slot === c.slot) ? Object.assign(c, { old: true }) : c);
+  for (const c of lose.classes) if (!win.classes.some(x => x.id === c.id)) win.classes.push(!c.old && win.classes.some(x => !x.old && x.name && x.slot === c.slot) ? Object.assign(c, { slot: freeSlot(win.classes) }) : c);
   const wIds = new Set(win.work.map(w => w.id)); lose.work.forEach(w => { if (!wIds.has(w.id) && !gone.has(w.id)) win.work.push(w); });
   win.hiddenWork = [...new Set(win.hiddenWork.concat(lose.hiddenWork))];
   win.courseMap = Object.assign({}, lose.courseMap, win.courseMap);
