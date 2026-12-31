@@ -139,7 +139,41 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .clp .cr{display:flex;justify-content:space-between}
 /* the date tag gets a blue outline that starts faint a week out and reaches full blue on the day (--s is the strength) */
 .row.soon .f.fd{border-color:transparent;box-shadow:0 0 0 2px color-mix(in srgb,var(--today) var(--s),transparent)}
-.row.dragging{opacity:.3}
+.row.dragging,.wi.dragging{opacity:.3}
+/* classes panel: coursework from Canvas and syllabuses, this week and next week, grouped by class */
+.cwlist{flex:1;overflow-y:auto;padding:4px 16px 40vh;scrollbar-width:none}
+.cwlist::-webkit-scrollbar{display:none}
+.cwbtns{display:flex;flex-wrap:wrap;gap:4px;padding:0 16px 4px}
+.cwbtns .tb{padding:5px 8px;font-size:13px}
+.cwlist h3{display:flex;align-items:baseline;gap:8px;font-size:17px;font-weight:650;margin:18px 8px 2px}
+.cwlist h3 small{font-size:13px;font-weight:400;color:var(--sub)}
+.cwlist h4{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--sub);margin:12px 8px 2px}
+.cwlist h4 i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.cwlist h4 span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cwlist h4 select{font:inherit;font-weight:400;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:130px}
+.cwlist .empty{padding:6px 8px}
+.wi{display:flex;align-items:flex-start;gap:6px;padding:0 2px 0 0;border-bottom:1px solid var(--line);cursor:grab;user-select:none;-webkit-user-select:none}
+.wi .grip{padding-top:10px}
+.wi:hover .grip{opacity:.7}
+.wi .body{border:0;cursor:inherit}
+.wi .meta{margin-top:1px}
+.wi .meta a{color:inherit}
+.wi .ai{margin-top:7px;opacity:0}
+.wi:hover .ai,.wi:focus-within .ai,.wi:hover .xd,.wi:focus-within .xd{opacity:1}
+@media (hover:none){.wi .ai{opacity:1;width:32px;height:32px;margin-top:4px}}
+#ghost.wi{border:0}
+#cwBtn[aria-pressed=true]{color:var(--ink);background:var(--hov)}
+#cwd{width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow-y:auto}
+#cwd h3{margin:0;font-size:16px}
+#cwd a{color:inherit}
+#cwd textarea,#cwd select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+#cwd textarea{min-height:110px;resize:vertical}
+#cwd input[type=file]{font-size:14px}
+#cwd .rv{display:grid;grid-template-columns:20px minmax(0,1fr) 138px;gap:6px;align-items:center}
+#cwd .rv input{font-size:14px;padding:5px 6px}
+#cwd .rv input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+#cwd .go:disabled{opacity:.5}
+@media (min-width:761px){.cols.cwon{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(250px,.9fr)}.cols:not(.cwon)>[data-col=work]{display:none}}
 .add{display:flex;align-items:center;gap:8px;padding:9px 0 9px 22px;color:var(--sub);cursor:text;width:100%;text-align:left}
 .add i{width:20px;height:20px;border-radius:50%;border:1.5px dashed var(--ring);flex:none}
 .empty{padding:14px 0 4px 22px;color:var(--sub);font-size:14px}
@@ -264,9 +298,11 @@ body.wkmode .seg{display:none!important}
 @media (hover:none){.grip,.xd{opacity:.7}}
 @media (max-width:760px){
   .seg{display:flex}
-  .vt button{padding:7px 9px}
-  .bar{gap:8px}
-  .bar .lbl,#clsBtn{display:none}
+  .vt button{padding:7px 8px}
+  .bar{gap:4px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+  .bar>.tb{padding:6px 7px}
+  .bar .lbl,#clsBtn,#cwBtn{display:none}
+  .seg{flex:none}.seg button{padding:6px 7px;font-size:13px}
   .cols{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
   .cols::-webkit-scrollbar{display:none}
   .col{flex:0 0 100%;scroll-snap-align:start;border-left:0}
@@ -306,8 +342,10 @@ body.wkmode .seg{display:none!important}
     <button type="button" data-go="0" aria-pressed="true">Today</button>
     <button type="button" data-go="1" aria-pressed="false">Todo</button>
     <button type="button" data-go="2" aria-pressed="false">Later</button>
+    <button type="button" data-go="3" aria-pressed="false">Classes</button>
   </nav>
   <span class="grow"></span>
+  <button type="button" class="tb" id="cwBtn" aria-pressed="true" title="Coursework (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></svg><span class="lbl">Coursework</span></button>
   <button type="button" class="tb" id="clsBtn" title="Set this quarter's classes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/></svg><span class="lbl">Classes</span></button>
   <button type="button" id="sync" class="tb" title="Sync and account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/></svg><span class="lbl" id="syncTxt">Loading…</span></button>
   <button type="button" class="tb" id="archBtn" title="Archive (A)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg><span class="lbl" id="archCount">Archive</span></button>
@@ -316,6 +354,7 @@ body.wkmode .seg{display:none!important}
   <section class="col" data-col="today"><div class="head"><h2>Today</h2><p id="sub-today"></p></div><ul class="list" id="list-today"></ul></section>
   <section class="col" data-col="todo"><div class="head"><h2>Todo</h2><p id="sub-todo"></p></div><ul class="list" id="list-todo"></ul></section>
   <section class="col" data-col="later"><div class="head"><h2>For later</h2><p id="sub-later"></p></div><ul class="list" id="list-later"></ul></section>
+  <section class="col" data-col="work"><div class="head"><h2>Coursework</h2><p id="sub-work"></p></div><div class="cwbtns"><button type="button" class="tb" data-cw="canvas" id="cwCanvas">Connect Canvas</button><button type="button" class="tb" data-cw="syllabus">Add syllabus</button><button type="button" class="tb" data-cw="unhide" id="cwUnhide" hidden></button></div><div class="cwlist" id="cwlist"></div></section>
 </main>
 <section class="wk" id="week" hidden aria-label="Week">
   <aside class="tray" id="tray">
@@ -347,6 +386,7 @@ body.wkmode .seg{display:none!important}
 <div class="acct" id="acct" hidden role="dialog" aria-label="Account"></div>
 <div class="evp" id="evp" hidden role="dialog" aria-label="Calendar event"></div>
 <div class="clp" id="clp" hidden role="dialog" aria-label="Class"></div>
+<div class="acct" id="cwd" hidden role="dialog" aria-label="Coursework"></div>
 <div id="ind"></div>
 <div id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo">Undo</button></div>
 <script>
@@ -373,6 +413,9 @@ function fix(s) {
   s.hiddenEvents = Array.isArray(s.hiddenEvents) ? s.hiddenEvents : [];
   s.gone = Array.isArray(s.gone) ? s.gone : [];
   s.classes = Array.isArray(s.classes) ? s.classes : [];
+  s.work = Array.isArray(s.work) ? s.work : [];
+  s.hiddenWork = Array.isArray(s.hiddenWork) ? s.hiddenWork : [];
+  s.courseMap = s.courseMap && typeof s.courseMap === "object" && !Array.isArray(s.courseMap) ? s.courseMap : {};
   return s;
 }
 let state = blank();
@@ -559,7 +602,7 @@ function render() {
     const a = state.cols[c];
     $("list-" + c).innerHTML = a.map((t, i) => rowHtml(t, i, c)).join("") + '<li><button type="button" class="plus" data-add="' + c + '" aria-label="New task" title="New task"><i>+</i>' + (a.length ? "" : "<span>New task</span>") + "</button></li>";
   }
-  renderHeads();
+  renderHeads(); renderWork();
   if (!$("arch").hidden) renderArchive();
   renderWeek();
   rendering = false;
@@ -818,8 +861,8 @@ cols.addEventListener("pointerdown", e => {
 });
 function target(x, y) {
   const el = document.elementFromPoint(x, y), seg = el && el.closest(".seg button");
-  if (seg) return { c: COLS[seg.dataset.go], idx: 0, indent: 0, seg };
-  const colEl = el && el.closest(".col"); if (!colEl) return null;
+  if (seg) return COLS[seg.dataset.go] ? { c: COLS[seg.dataset.go], idx: 0, indent: 0, seg } : null;
+  const colEl = el && el.closest(".col"); if (!colEl || !COLS.includes(colEl.dataset.col)) return null;
   const c = colEl.dataset.col, list = colEl.querySelector(".list"), lr = list.getBoundingClientRect();
   const items = state.cols[c].filter(t => !drag.ids.has(t.id));
   const rows = [...list.querySelectorAll(".row")].filter(r => !drag.ids.has(r.dataset.id));
@@ -842,6 +885,7 @@ cols.addEventListener("pointermove", e => {
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
     drag.on = true;
     const g = drag.row.cloneNode(true); g.id = "ghost"; g.style.width = drag.row.offsetWidth + "px"; document.body.appendChild(g); drag.ghost = g;
+    if (drag.work) drag.row.classList.add("dragging");
     drag.ids.forEach(id => document.querySelector('.row[data-id="' + CSS.escape(id) + '"]')?.classList.add("dragging"));
     drag.dy = drag.y0 - drag.row.getBoundingClientRect().top;
   }
@@ -856,8 +900,9 @@ cols.addEventListener("pointermove", e => {
 function endDrag(drop) {
   if (!drag) return;
   const d = drag; drag = null; ind.style.display = "none"; d.ghost?.remove();
-  document.querySelectorAll(".row.dragging,.seg .drop").forEach(r => r.classList.remove("dragging", "drop"));
+  document.querySelectorAll(".row.dragging,.wi.dragging,.seg .drop").forEach(r => r.classList.remove("dragging", "drop"));
   if (!drop || !d.on || !d.t) { applyPending(); return; }
+  if (d.work) { addWork(d.work, d.t.c, d.t.idx); applyPending(); return; }
   const blk = takeBlock(d.id); if (!blk.length) return;
   blk[0].indent = d.t.indent;
   state.cols[d.t.c].splice(d.t.idx, 0, ...blk);
@@ -866,15 +911,267 @@ function endDrag(drop) {
 cols.addEventListener("pointerup", e => { if (drag && e.pointerId === drag.pid) endDrag(true); });
 cols.addEventListener("pointercancel", () => endDrag(false));
 
+// ---------- classes panel: coursework from Canvas and syllabuses ----------
+// Canvas items live in their own synced row ("canvas": the feed link plus what it last returned); syllabus items are state.work.
+// An item leaves the panel once a task made from it exists (t.src); deleting that task brings it back.
+const unical = s => s.replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1");
+function parseIcs(text) {
+  const out = [];
+  for (const raw of String(text).replace(/\r?\n[ \t]/g, "").split("BEGIN:VEVENT").slice(1)) {
+    const f = {};
+    for (const line of raw.split("END:VEVENT")[0].split(/\r?\n/)) { const m = /^([A-Z-]+)((?:;(?:"[^"]*"|[^":])*)?):(.*)$/.exec(line); if (m && !(m[1] in f)) f[m[1]] = m[3]; }
+    // only assignments and quizzes; lectures and office hours are plain calendar events
+    if (!/^event-assignment/.test(f.UID || "") || !f.DTSTART) continue;
+    const d = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?/.exec(f.DTSTART); if (!d) continue;
+    let due = d[1] + "-" + d[2] + "-" + d[3], at = null;
+    if (d[4]) {
+      const t = d[7] ? new Date(Date.UTC(+d[1], d[2] - 1, +d[3], +d[4], +d[5])) : new Date(+d[1], d[2] - 1, +d[3], +d[4], +d[5]);
+      due = dayKey(t); at = t.getHours() * 60 + t.getMinutes();
+    }
+    const sum = unical(f.SUMMARY || "Assignment").trim(), c = /^([\s\S]*?)\s*\[([^\[\]]*)\]$/.exec(sum);
+    const u = f.URL || "", cu = /include_contexts=course_(\d+)/.exec(u), as = /#assignment_(\d+)/.exec(u);
+    const url = cu && as ? "https://canvas.stanford.edu/courses/" + cu[1] + "/assignments/" + as[1] : /^https:\/\/canvas\.stanford\.edu\//.test(u) ? u : "";
+    out.push(Object.assign({ id: f.UID, text: (c && c[1] || sum).replace(/\s+/g, " "), course: c ? c[2] : "", due }, at == null ? {} : { at }, url ? { url } : {}));
+  }
+  return out;
+}
+// "W27-CS-124-01" and "CS 124: NLP" both give CS124
+const courseKeys = s => [...String(s).toUpperCase().replace(/&/g, "").matchAll(/(?<![A-Z])([A-Z]{2,8})[\s_-]*0*(\d{1,3}[A-Z]{0,2})(?![0-9A-Z])/g)].map(m => m[1] + m[2]);
+const nowClasses = () => [0, 1, 2, 3].map(classAt).filter(c => c?.name);
+function courseClass(course) {
+  const m = state.courseMap[course]; if (m === "-") return "-";
+  const cs = nowClasses(), set = cs.find(c => c.id === m); if (set) return set.id;
+  const ks = courseKeys(course);
+  return cs.find(c => courseKeys(c.name).some(k => ks.includes(k)))?.id || "";
+}
+const plainKey = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+function workItems() {
+  const used = new Set(state.hiddenWork), add = t => { if (t.src) used.add(t.src); };
+  for (const c of COLS) state.cols[c].forEach(add);
+  state.archive.forEach(a => { add(a); (a.subs || []).forEach(add); });
+  const cv = (canvas.items || []).map(w => Object.assign({}, w, { cls: courseClass(w.course) })).filter(w => w.cls !== "-");
+  // the same assignment listed on both Canvas and the syllabus shows once
+  const sy = state.work.filter(w => !cv.some(x => x.cls && x.cls === w.cls && x.due === w.due && plainKey(x.text) === plainKey(w.text)));
+  return cv.concat(sy).filter(w => !used.has(w.id)).sort((a, b) => a.due.localeCompare(b.due) || (a.at ?? 1440) - (b.at ?? 1440) || a.text.localeCompare(b.text));
+}
+function workHtml(w) {
+  const d = kd(w.due), over = w.due < dayKey();
+  return '<div class="wi" data-w="' + esc(w.id) + '"><span class="grip" title="Drag to a list" aria-hidden="true">' + GRIP + '</span><div class="body"><div>' + esc(w.text) + '</div><div class="meta"><span' + (over ? ' class="od"' : "") + ">" + esc(d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + (w.at == null ? "" : ", " + hm(w.at))) + "</span>" +
+    (w.url ? ' · <a href="' + esc(w.url) + '" target="_blank" rel="noopener noreferrer" draggable="false">Canvas</a>' : "") + "</div></div>" +
+    '<button type="button" class="ai" data-wadd title="Add to Today" aria-label="Add to Today">' + SUN + '</button><button type="button" class="xd" data-whide aria-label="Hide" title="Hide">×</button></div>';
+}
+function renderWork() {
+  if (drag || document.activeElement?.closest("#cwlist select")) return;
+  const all = workItems(), ws = weekOf(dayKey()), md = k => kd(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const cs = nowClasses(), any = canvas.url || state.work.length;
+  const section = (title, a) => {
+    const z = addDays(a, 6), groups = new Map();
+    for (const c of state.classes) if (c.name) groups.set(c.id, []);
+    for (const w of all) if (w.due >= a && w.due <= z) { const k = w.cls && groups.has(w.cls) ? w.cls : "?" + (w.course || ""); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
+    const html = [...groups].filter(g => g[1].length).sort((x, y) => (state.classes.find(c => c.id === x[0])?.slot ?? 9) - (state.classes.find(c => c.id === y[0])?.slot ?? 9)).map(([k, ws]) => {
+      const c = state.classes.find(x => x.id === k);
+      return '<h4 style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span>' + esc(c ? c.name : ws[0].course || "No class") + "</span>" +
+        (!c && ws[0].course ? '<select data-course="' + esc(ws[0].course) + '" aria-label="Class for ' + esc(ws[0].course) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + '<option value="-">Hide this course</option></select>' : "") + "</h4>" + ws.map(workHtml).join("");
+    }).join("");
+    return "<h3>" + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html || '<p class="empty">Nothing due.</p>');
+  };
+  $("cwlist").innerHTML = (any ? "" : '<p class="empty">Connect Canvas or add a syllabus, then drag what is due into your lists.</p>') + section("This week", ws) + section("Next week", addDays(ws, 7));
+  $("cwCanvas").textContent = canvas.url ? "Canvas" : "Connect Canvas";
+  $("sub-work").textContent = canvas.url ? (canvasErr ? "Canvas didn't update" : canvas.syncedAt ? "Canvas updated " + new Date(canvas.syncedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "") : "";
+  const ids = new Set((canvas.items || []).concat(state.work).map(w => w.id)), n = state.hiddenWork.filter(id => ids.has(id)).length + Object.values(state.courseMap).filter(v => v === "-").length;
+  $("cwUnhide").hidden = !n; $("cwUnhide").textContent = "Show " + n + " hidden";
+}
+function addWork(w, c, idx) {
+  remember("Added to " + (c === "today" ? "Today" : c === "todo" ? "Todo" : "For later"));
+  const t = { id: uid(), text: w.text, indent: 0, due: w.due, src: w.id };
+  if (state.classes.some(k => k.id === w.cls)) t.cls = w.cls;
+  if (w.url) t.note = w.url;
+  state.cols[c].splice(idx, 0, t); render(); save();
+}
+const workOf = el => { const id = el.closest(".wi")?.dataset.w; return id && workItems().find(w => w.id === id); };
+$("cwlist").addEventListener("pointerdown", e => {
+  if (e.button > 0 || e.target.closest("button,a,select")) return;
+  const el = e.target.closest(".wi"); if (!el || (e.pointerType === "touch" && !e.target.closest(".grip"))) return; // on touch, swiping the text still scrolls
+  const w = workOf(el); if (!w) return;
+  e.preventDefault(); document.activeElement?.blur();
+  drag = { work: w, id: null, ids: new Set(), single: true, wasSub: false, fromCol: null, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, row: el };
+  try { e.target.setPointerCapture(e.pointerId); } catch {}
+});
+$("cwlist").addEventListener("click", e => {
+  const w = workOf(e.target); if (!w) return;
+  if (e.target.closest("[data-wadd]")) addWork(w, "today", state.cols.today.length);
+  else if (e.target.closest("[data-whide]")) { remember("Hidden"); state.hiddenWork.push(w.id); render(); save(); }
+});
+$("cwlist").addEventListener("change", e => {
+  const c = e.target.dataset.course; if (c == null || !e.target.value) return;
+  state.courseMap[c] = e.target.value; e.target.blur(); render(); save();
+});
+function setCw(on) { cols.classList.toggle("cwon", on); $("cwBtn").setAttribute("aria-pressed", String(on)); try { localStorage.setItem("todo-cw", on ? "1" : "0"); } catch {} }
+$("cwBtn").onclick = () => setCw(!cols.classList.contains("cwon"));
+setCw((() => { try { return localStorage.getItem("todo-cw") !== "0"; } catch { return true; } })());
+
+// Canvas: the feed is fetched through the canvas_feed function, at most every 30 minutes
+let canvasErr = "", canvasBusy = false, canvasTry = 0;
+async function refreshCanvas(url, force) {
+  url = url || canvas.url; if (!sb || !user || !url || canvasBusy) return;
+  if (!force && (Date.now() - canvasTry < 18e5 || Date.now() - Date.parse(canvas.syncedAt || 0) < 18e5)) return;
+  canvasBusy = true; canvasTry = Date.now();
+  try {
+    const r = await sb.functions.invoke("canvas_feed", { body: { url } });
+    if (r.error) { let m = ""; try { m = (await r.error.context.json()).error; } catch {} throw new Error(m || "Couldn't reach Canvas."); }
+    const next = { url, items: parseIcs(r.data.ics), syncedAt: new Date().toISOString() };
+    const q = await sb.from("docs").upsert({ user_id: user.id, key: "canvas", data: next, rev: uid(), updated_at: next.syncedAt });
+    if (q.error) throw q.error;
+    canvas = next; keep(CANVAS, canvas); canvasErr = "";
+  } catch (e) { canvasErr = (e && e.message) || "Couldn't reach Canvas."; }
+  finally { canvasBusy = false; renderWork(); }
+}
+
+// syllabus: find dated lines, then let the person check them before anything is added
+const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MW = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const DATES = new RegExp("\\b" + MW + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(20\\d\\d))?(?:\\s*[-–]\\s*\\d{1,2}\\b(?![:/]))?|\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+" + MW + "(?![a-z])(?:,?\\s+(20\\d\\d))?|\\b(20\\d\\d)-(\\d\\d)-(\\d\\d)\\b|(?<![\\d/.])(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d\\d))?(?![\\d/%])(?!\\s+of\\b)", "gi");
+const WORKW = /\b(due|dues?|assignments?|problem sets?|p-?sets?|ps\s?\d+|hw\s?\d*|homeworks?|exams?|midterms?|finals?|quiz(?:zes)?|papers?|essays?|projects?|presentations?|proposals?|drafts?|reports?|labs?\s?\d+|reflections?|responses?|submit|case write-?ups?)\b/i;
+function datesIn(line) {
+  const today = dayKey(), out = [];
+  for (const m of line.matchAll(DATES)) {
+    let y, mo, d;
+    if (m[1]) { mo = MON.indexOf(m[1].slice(0, 3).toLowerCase()) + 1; d = +m[2]; y = m[3]; }
+    else if (m[5]) { mo = MON.indexOf(m[5].slice(0, 3).toLowerCase()) + 1; d = +m[4]; y = m[6]; }
+    else if (m[7]) { y = m[7]; mo = +m[8]; d = +m[9]; }
+    else { mo = +m[10]; d = +m[11]; y = m[12]; if (y && y.length === 2) y = "20" + y; }
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) continue;
+    const mk = yy => yy + "-" + pad(mo) + "-" + pad(d);
+    // no year written: take the one closest to now, leaning ahead
+    if (!y) { const base = +today.slice(0, 4); y = [base - 1, base, base + 1].reduce((a, b) => { const g = yy => Math.abs(between(today, mk(yy)) - 60); return g(b) < g(a) ? b : a; }); }
+    const k = mk(+y); if (dayKey(kd(k)) !== k) continue;
+    out.push({ due: k, s: m.index, e: m.index + m[0].length });
+  }
+  return out;
+}
+const tidy = s => s.replace(/\b(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(day)?\b\.?,?/gi, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:;,.|•*()\/]+|[\s\-–—:;,.|•*(\/]+$/g, "").replace(/:\s*,\s*/g, ", ")
+  .replace(/^(is )?due( date)?( on| by)?[\s:]+/i, "").replace(/[\s,:(\-–—]*\b((is|are) )?(due( on| by| date)?|by|on)[\s:]*$/i, "").trim();
+function findWork(text) {
+  const out = [], seen = new Set(); let last = null, ago = 99;
+  const push = (raw, due, unsure) => {
+    // in a table row, keep only the columns that name work
+    const cells = raw.split("|"), work = cells.filter(c => WORKW.test(c));
+    const t = (work.length ? work : cells).map(tidy).filter(Boolean).join(", ").slice(0, 140); if (t.length < 2 || !/[a-z]/i.test(t) || /^week\s*\d+$/i.test(t)) return false;
+    const k = due + plainKey(t); if (!seen.has(k)) { seen.add(k); out.push({ text: t, due, on: work.length > 0 && !unsure && !/\b(out|released|assigned|posted)$/i.test(t) }); }
+    return true;
+  };
+  for (const line of String(text).split(/\r?\n/).map(l => l.replace(/\t+/g, " | ").replace(/\s+/g, " ").trim()).filter(Boolean)) {
+    const ds = datesIn(line); ago++;
+    if (!ds.length) { if (last && ago <= 5 && line.length < 120 && WORKW.test(line)) push(line, last, !/\bdue\b/i.test(line)); continue; }
+    const p = [line.slice(0, ds[0].s), ...ds.map((d, i) => line.slice(d.e, ds[i + 1]?.s))], end = p[ds.length];
+    last = ds[ds.length - 1].due; ago = 0;
+    if (tidy(p[0]).length > 1 && !/^week\s*\d+$/i.test(tidy(p[0]))) ds.forEach((d, i) => push(p[i] + (i === ds.length - 1 && end.length < 60 ? " " + end : ""), d.due)); // "Midterm: Feb 9 in class"
+    else if (ds.length > 1 && !tidy(end)) ds.slice(1).forEach((d, i) => push(p[i + 1], d.due)); // "Jan 12 Regression, PS1 due Jan 19"
+    else ds.forEach((d, i) => push(p[i + 1], d.due)); // "Jan 12 PS1 due"
+  }
+  return out.sort((a, b) => a.due.localeCompare(b.due));
+}
+const PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
+async function pdfText(file) {
+  const lib = await import(PDF + "pdf.min.mjs");
+  // the worker comes from another site, so it is loaded through a small same-origin wrapper
+  const wrap = URL.createObjectURL(new Blob(['import "' + PDF + 'pdf.worker.min.mjs";'], { type: "text/javascript" }));
+  const port = new Worker(wrap, { type: "module" });
+  try {
+    lib.GlobalWorkerOptions.workerPort = port;
+    const doc = await lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise, lines = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      // rebuild lines by position, so a schedule table's row (date, topic, what's due) stays on one line
+      const rows = [];
+      for (const it of (await (await doc.getPage(n)).getTextContent()).items) {
+        if (!it.str || !it.str.trim()) continue;
+        const x = it.transform[4], y = it.transform[5]; let r = rows.find(q => Math.abs(q.y - y) < 3); if (!r) rows.push(r = { y, a: [] });
+        r.a.push({ x, w: it.width, s: it.str });
+      }
+      rows.sort((a, b) => b.y - a.y).forEach(r => { let s = "", at = null; r.a.sort((a, b) => a.x - b.x).forEach(i => { s += (at == null || i.x - at <= 1 ? "" : i.x - at > 9 ? " | " : " ") + i.s; at = i.x + i.w; }); lines.push(s); });
+    }
+    return lines.join("\n");
+  } finally { lib.GlobalWorkerOptions.workerPort = null; port.terminate(); URL.revokeObjectURL(wrap); }
+}
+
+let cwDraft = null, cwCls = "";
+function cwdHtml(mode, msg) {
+  const d = $("cwd"), cs = nowClasses(), m = '<p class="msg" id="cwMsg">' + esc(msg || "") + "</p>"; d.dataset.mode = mode;
+  if (mode === "canvas") {
+    d.innerHTML = "<h3>Canvas</h3>" + (!user ? "<p>Sign in to sync first (the cloud button at the top), then connect Canvas.</p>"
+      : canvas.url ? "<p>Connected. " + (canvasErr ? esc(canvasErr) : (canvas.items || []).length + " assignments with due dates.") + '</p><button type="button" class="go" data-d="refresh">Refresh now</button><button type="button" class="lk" data-d="off">Disconnect</button>' + m
+      : '<p>Open your <a href="https://canvas.stanford.edu/calendar" target="_blank" rel="noopener noreferrer">Canvas calendar</a>, click <b class="msg">Calendar Feed</b> at the bottom right, copy the link and paste it here. The link is private, so don\'t share it.</p><input id="cwUrl" type="url" placeholder="https://canvas.stanford.edu/feeds/calendars/…" aria-label="Canvas calendar feed link" autocomplete="off"><button type="button" class="go" data-d="connect">Connect</button>' + m);
+  } else if (mode === "review") {
+    d.innerHTML = "<h3>Check what was found</h3><p>" + (cwDraft.some(x => !x.on) ? "Lines that don't look like work are unchecked." : "Fix anything that looks off.") + "</p>" +
+      cwDraft.map((x, i) => '<div class="rv" data-i="' + i + '"><input type="checkbox"' + (x.on ? " checked" : "") + ' aria-label="Include"><input type="text" value="' + esc(x.text) + '" aria-label="Title"><input type="date" value="' + esc(x.due) + '" aria-label="Due"></div>').join("") +
+      '<button type="button" class="go" data-d="add"></button><button type="button" class="lk" data-d="back">Back</button>';
+    countDraft();
+  } else if (!cs.length) {
+    d.innerHTML = '<h3>Add syllabus</h3><p>Name this quarter\'s classes first, so the work can be grouped by class.</p><button type="button" class="go" data-d="classes">Name classes</button>';
+  } else {
+    d.innerHTML = '<h3>Add syllabus</h3><select id="cwSel" aria-label="Class">' + cs.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cwCls ? " selected" : "") + ">" + esc(c.name) + (state.work.some(w => w.cls === c.id) ? " (has a syllabus)" : "") + "</option>").join("") + '</select><input type="file" id="cwFile" accept=".pdf,.txt,application/pdf,text/plain" aria-label="Syllabus file"><textarea id="cwText" placeholder="Or paste the schedule here" aria-label="Syllabus text"></textarea><button type="button" class="go" data-d="find">Find due dates</button>' +
+      '<button type="button" class="lk" data-d="wipe"' + (state.work.length ? "" : " hidden") + ">Remove this class's syllabus items</button>" + m;
+  }
+}
+function countDraft() { const n = cwDraft.filter(x => x.on).length, b = $("cwd").querySelector('[data-d="add"]'); if (b) { b.textContent = "Add " + n + (n === 1 ? " item" : " items"); b.disabled = !n; } }
+function closeCwd() { if ($("cwd").hidden) return; $("cwd").hidden = true; cwDraft = null; $("cwd").innerHTML = ""; renderWork(); applyPending(); }
+document.querySelector(".cwbtns").addEventListener("click", e => {
+  const k = e.target.closest("[data-cw]")?.dataset.cw; if (!k) return;
+  if (k === "unhide") { state.hiddenWork = []; for (const c in state.courseMap) if (state.courseMap[c] === "-") delete state.courseMap[c]; render(); save(); return; }
+  cwdHtml(k); $("cwd").hidden = false; $("cwd").querySelector("input,select,button")?.focus();
+});
+$("cwd").addEventListener("input", e => {
+  const r = e.target.closest(".rv"); if (!r) return; const x = cwDraft[r.dataset.i];
+  if (e.target.type === "checkbox") x.on = e.target.checked; else if (e.target.type === "date") x.due = e.target.value; else x.text = e.target.value;
+  countDraft();
+});
+$("cwd").addEventListener("click", async e => {
+  const b = e.target.closest("[data-d]"), k = b && b.dataset.d; if (!k) return;
+  const say = t => { if ($("cwMsg")) $("cwMsg").textContent = t; };
+  if (k === "connect" || k === "refresh") {
+    let url = canvas.url;
+    if (k === "connect") {
+      url = $("cwUrl").value.trim().replace(/^webcal:/i, "https:");
+      if (!/^https:\/\/canvas\.stanford\.edu\/feeds\/calendars\/user_[A-Za-z0-9]+\.ics$/.test(url)) return say("That doesn't look like the feed link. It ends in .ics.");
+    }
+    b.disabled = true; say("Reading Canvas…"); await refreshCanvas(url, true);
+    if (!$("cwd").hidden && $("cwd").dataset.mode === "canvas") { if (canvasErr) { b.disabled = false; say(canvasErr); if (!canvas.url) canvasErr = ""; } else cwdHtml("canvas", "Up to date."); }
+  } else if (k === "off") {
+    const q = await sb.from("docs").delete().eq("user_id", user.id).eq("key", "canvas"); if (q.error) return say(q.error.message);
+    canvas = {}; canvasErr = ""; keep(CANVAS, canvas); closeCwd();
+  } else if (k === "classes") { closeCwd(); openClp($("clsBtn").offsetParent ? $("clsBtn") : $("cwCanvas"), null); }
+  else if (k === "find") {
+    cwCls = $("cwSel").value; const f = $("cwFile").files[0]; let text = $("cwText").value;
+    b.disabled = true; say("Reading…");
+    try { if (f) text += "\n" + (/\.pdf$/i.test(f.name) || f.type === "application/pdf" ? await pdfText(f) : await f.text()); }
+    catch { b.disabled = false; return say("Couldn't read that file. Try pasting the schedule instead."); }
+    if ($("cwd").hidden) return;
+    b.disabled = false; cwDraft = findWork(text);
+    if (!cwDraft.length) return say(text.trim() ? "No dates found. If the PDF is a scan, paste the schedule instead." : "Choose a file or paste the schedule.");
+    cwdHtml("review");
+  } else if (k === "back") cwdHtml("syllabus");
+  else if (k === "add") {
+    const rows = cwDraft.filter(x => x.on && x.due && x.text.trim()), had = new Set(state.work.filter(w => w.cls === cwCls).map(w => w.due + plainKey(w.text)));
+    const fresh = rows.filter(x => !had.has(x.due + plainKey(x.text)));
+    remember("Added " + fresh.length + " from the syllabus");
+    state.work.push(...fresh.map(x => ({ id: uid(), cls: cwCls, text: x.text.trim(), due: x.due }))); closeCwd(); render(); save();
+  } else if (k === "wipe") {
+    const id = $("cwSel").value, out = state.work.filter(w => w.cls === id); if (!out.length) return say("That class has no syllabus items.");
+    remember("Syllabus items removed"); bury(out.map(w => w.id)); state.work = state.work.filter(w => w.cls !== id); closeCwd(); render(); save();
+  }
+});
+document.addEventListener("pointerdown", e => { if (!$("cwd").hidden && !$("cwd").contains(e.target) && !cwDraft && !e.target.closest(".cwbtns")) closeCwd(); });
+
 // ---------- phone columns + shortcuts ----------
 segs.forEach(b => b.onclick = () => cols.children[b.dataset.go].scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" }));
 cols.addEventListener("scroll", () => { const k = Math.round(cols.scrollLeft / Math.max(1, cols.clientWidth)); segs.forEach((b, i) => b.setAttribute("aria-pressed", String(i === k))); }, { passive: true });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { closeClp(); closeEvp(); $("arch").hidden = true; if (drag) endDrag(false); closeBed(); if (tedId) { tedId = null; renderTray(); } }
+  if (e.key === "Escape") { closeCwd(); closeClp(); closeEvp(); $("arch").hidden = true; if (drag) endDrag(false); closeBed(); if (tedId) { tedId = null; renderTray(); } }
   if (e.target.closest("input,textarea,[contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
   const inWeek = !$("week").hidden;
   if (!inWeek && ["1", "2", "3"].includes(e.key)) { e.preventDefault(); newLine(COLS[e.key - 1]); }
   else if (e.key === "a") $("archBtn").click();
+  else if (!inWeek && e.key === "c") $("cwBtn").click();
   else if (e.key === "w") setView(inWeek ? "board" : "week");
   else if (inWeek && e.key === "ArrowLeft") { wkOff--; renderWeek(); }
   else if (inWeek && e.key === "ArrowRight") { wkOff++; renderWeek(); }
@@ -1210,13 +1507,15 @@ setInterval(checkDay, 60000);
 // ---------- sync: Supabase row per user; localStorage is the offline copy ----------
 const SB_URL = "https://riqalijyhcgwancvcjci.supabase.co", SB_KEY = "sb_publishable_s_9j1dfybmJ5nvOx9mOPrA_CvAEsEWs";
 const SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
-const META = "todo-sync-v1", CALC = "todo-cal-v1";
+const META = "todo-sync-v1", CALC = "todo-cal-v1", CANVAS = "todo-canvas-v1";
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let sb = null, user = null, inflight = null, again = false, timer = 0, pending = null, seq = 0, lastErr = "", chan = null;
 let meta = { baseRev: null, dirty: false, editedAt: 0 };
 try { meta = Object.assign(meta, JSON.parse(localStorage.getItem(META)) || {}); } catch {}
 var cal = { events: [] };
 try { cal = JSON.parse(localStorage.getItem(CALC)) || cal; } catch {}
+var canvas = {};
+try { canvas = JSON.parse(localStorage.getItem(CANVAS)) || {}; } catch {}
 const mine = new Set();
 const online = () => navigator.onLine !== false;
 function status(t, lvl) { $("syncTxt").textContent = t; $("sync").className = "tb" + (lvl === 2 ? " err" : lvl ? " warn" : ""); $("sync").title = t; }
@@ -1273,6 +1572,9 @@ function mergeBoards(win, lose) {
     if (same) { if (c.old) same.old = true; }
   }
   for (const c of lose.classes) if (!win.classes.some(x => x.id === c.id)) win.classes.push(!c.old && win.classes.some(x => !x.old && x.slot === c.slot) ? Object.assign(c, { old: true }) : c);
+  const wIds = new Set(win.work.map(w => w.id)); lose.work.forEach(w => { if (!wIds.has(w.id) && !gone.has(w.id)) win.work.push(w); });
+  win.hiddenWork = [...new Set(win.hiddenWork.concat(lose.hiddenWork))];
+  win.courseMap = Object.assign({}, lose.courseMap, win.courseMap);
   win.weekNames = Object.assign({}, lose.weekNames, win.weekNames);
   win.gone = [...gone].slice(-2000);
   if (lose.day > win.day) win.day = lose.day;
@@ -1281,6 +1583,7 @@ function mergeBoards(win, lose) {
 function take(r) {
   if (!r || !r.key) return;
   if (r.key === "calendar") { cal = r.data || { events: [] }; keep(CALC, cal); renderWeek(); return; }
+  if (r.key === "canvas") { canvas = r.data || {}; keep(CANVAS, canvas); if (!drag) renderWork(); return; }
   if (r.key !== "board") return;
   synced = true;
   if (r.rev === meta.baseRev) { if (meta.dirty) flush(); return; }
@@ -1302,6 +1605,8 @@ async function pull() {
     if (q.error) throw q.error;
     lastErr = "";
     q.data.forEach(take);
+    if (!q.data.some(r => r.key === "canvas") && canvas.url) { canvas = {}; keep(CANVAS, canvas); renderWork(); }
+    refreshCanvas();
     if (!q.data.some(r => r.key === "board")) { meta.baseRev = null; synced = true; if (state.archive.length || COLS.some(c => state.cols[c].length) || state.blocks.length) flush(); }
   } catch (e) { lastErr = online() ? (e && (e.message || e.code)) || "error" : ""; }
   synced = true; checkDay(); idle();
@@ -1310,7 +1615,7 @@ function listen() {
   if (chan) sb.removeChannel(chan);
   chan = sb.channel("docs-" + user.id).on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "user_id=eq." + user.id }, p => take(p.new)).subscribe();
 }
-const editing = () => !!document.activeElement?.closest(".row,.ted,#bed,#wName,#acct,#clp") || !!drag || !!wd || !$("bed").hidden;
+const editing = () => !!document.activeElement?.closest(".row,.ted,#bed,#wName,#acct,#clp,#cwd,#cwlist select") || !!drag || !!wd || !$("bed").hidden;
 function applyPending() {
   if (!pending || editing()) return;
   state = fix(pending); pending = null; keep(CACHE, state);
