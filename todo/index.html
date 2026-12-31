@@ -152,7 +152,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .cwlist h4 span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cwlist h4 select{font:inherit;font-weight:400;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:130px}
 .cwlist .empty{padding:6px 8px}
-@media (max-width:760px){.cwk{border-radius:12px;padding:2px 8px 12px;margin-top:12px}}
+@media (max-width:760px){.cwk{padding:2px 8px 12px;margin-top:12px}}
 .wi{display:flex;align-items:flex-start;gap:6px;padding:0 2px 0 0;border-bottom:1px solid var(--line);cursor:grab;user-select:none;-webkit-user-select:none}
 .wi .grip{padding-top:10px}
 .wi:hover .grip{opacity:.7}
@@ -181,21 +181,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #cwd .cr button{border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:13px}
 #cwd .cr button:hover{background:var(--hov)}
 #cwd .cr select{font-size:14px;padding:4px 6px;width:150px}
-/* this week is pink, next week light blue */
-.cwk{--cw:light-dark(#fde4ed,#3b2530);--bg:var(--cw);--line:light-dark(rgb(0 0 0/.09),rgb(255 255 255/.12));--hov:light-dark(rgb(0 0 0/.06),rgb(255 255 255/.1));--sub:light-dark(#6b6b70,#a8a8ad);background:var(--cw)}
-.cwk+.cwk{--cw:light-dark(#dff0fd,#1e2f3e)}
+/* this week is outlined in pink, next week in light blue */
+.cwk{border:2px solid light-dark(#f7a8c4,#b8607f);border-radius:12px}
+.cwk+.cwk{border-color:light-dark(#93cdf5,#4f8db8)}
 /* laptop: a strip along the bottom, the two weeks side by side and each class its own small column */
 @media (min-width:761px){
   .cols:not(.cwon)>[data-col=work]{display:none}
   .cols.cwon{grid-template-rows:minmax(0,1fr) 44%}
   [data-col=work]{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);position:relative}
   [data-col=work] .head{display:none}
-  .cwbtns{position:absolute;right:10px;top:8px;padding:0;z-index:2}
-  .cwbtns .tb{color:light-dark(#55555a,#b4b4b9)}
-  .cwbtns .tb:hover{background:light-dark(rgb(0 0 0/.06),rgb(255 255 255/.1));color:var(--ink)}
-  .cwlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0}
-  .cwk{padding:0 16px 16px}
-  .cwlist h3{position:sticky;top:0;z-index:1;background:var(--cw);margin:0;padding:12px 8px 6px;font-size:20px}
+  .cwbtns{position:absolute;right:26px;top:20px;padding:0;z-index:2}
+  .cwlist{display:grid;grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr));gap:12px;padding:12px;overflow:hidden}
+  .cwk{padding:0 14px 14px;overflow-y:auto;scrollbar-width:none}
+  .cwk::-webkit-scrollbar{display:none}
+  .cwlist h3{position:sticky;top:0;z-index:1;background:var(--bg);margin:0;padding:12px 8px 6px;font-size:20px}
   .cwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;align-items:start}
   .cwlist h4{margin-top:6px}
 }
@@ -1000,7 +999,9 @@ function renderWork() {
     }).join("");
     return '<section class="cwk"><h3>' + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html ? '<div class="cwg">' + html + "</div>" : '<p class="empty">Nothing due.</p>') + "</section>";
   };
+  const tops = [...$("cwlist").children].map(k => k.scrollTop); // keep each week's scroll place
   $("cwlist").innerHTML = section("This week", ws) + section("Next week", addDays(ws, 7));
+  [...$("cwlist").children].forEach((k, i) => { k.scrollTop = tops[i] || 0; });
   $("cwCanvas").textContent = !canvas.url ? "Connect Canvas" : canvasErr ? "Canvas didn't update" : "Canvas";
   $("sub-work").textContent = canvas.url ? (canvasErr ? "Canvas didn't update" : canvas.syncedAt ? "Canvas updated " + new Date(canvas.syncedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "") : "";
   $("cwCanvas").title = $("sub-work").textContent;
@@ -1075,7 +1076,7 @@ function datesIn(line) {
   }
   return out;
 }
-const tidy = s => s.replace(/\b(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(day)?\b\.?,?/gi, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:;,.|•*()\/]+|[\s\-–—:;,.|•*(\/]+$/g, "").replace(/:\s*,\s*/g, ", ")
+const tidy = s => s.replace(/\b(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(day)?\b\.?,?/gi, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:;,.|•*()\/]+|[\s\-–—:;,.|•*(\/]+$/g, "").replace(/:\s*,\s*/g, ", ").replace(/\s+([:;,.])/g, "$1")
   .replace(/^(is )?due( date)?( on| by)?[\s:]+/i, "").replace(/[\s,:(\-–—]*\b((is|are) )?(due( on| by| date)?|by|on)[\s:]*$/i, "").trim();
 function findWork(text) {
   const out = [], seen = new Set(); let last = null, ago = 99;
