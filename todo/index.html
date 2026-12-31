@@ -1137,7 +1137,7 @@ $("cwd").addEventListener("click", async e => {
     b.disabled = true; say("Reading Canvas…"); await refreshCanvas(url, true);
     if (!$("cwd").hidden && $("cwd").dataset.mode === "canvas") { if (canvasErr) { b.disabled = false; say(canvasErr); if (!canvas.url) canvasErr = ""; } else cwdHtml("canvas", "Up to date."); }
   } else if (k === "off") {
-    const q = await sb.from("docs").delete().eq("user_id", user.id).eq("key", "canvas"); if (q.error) return say(q.error.message);
+    const q = await sb.from("docs").upsert({ user_id: user.id, key: "canvas", data: {}, rev: uid(), updated_at: new Date().toISOString() }); if (q.error) return say(q.error.message);
     canvas = {}; canvasErr = ""; keep(CANVAS, canvas); closeCwd();
   } else if (k === "classes") { closeCwd(); openClp($("clsBtn").offsetParent ? $("clsBtn") : $("cwCanvas"), null); }
   else if (k === "find") {
