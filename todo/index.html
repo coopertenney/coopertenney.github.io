@@ -173,7 +173,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #cwd .rv input{font-size:14px;padding:5px 6px}
 #cwd .rv input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
 #cwd .go:disabled{opacity:.5}
-@media (min-width:761px){.cols.cwon{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(250px,.9fr)}.cols:not(.cwon)>[data-col=work]{display:none}}
+/* laptop: a strip along the bottom, the two weeks side by side and each class its own small column */
+@media (min-width:761px){
+  .cols:not(.cwon)>[data-col=work]{display:none}
+  .cols.cwon{grid-template-rows:minmax(0,1fr) fit-content(42%)}
+  [data-col=work]{grid-column:1/-1;height:auto;border-left:0;border-top:1px solid var(--line);background:var(--bar);--bg:var(--bar);position:relative}
+  [data-col=work] .head{padding:10px 24px 0;align-items:baseline}
+  [data-col=work] .head h2{font-size:17px;letter-spacing:0}
+  .cwbtns{position:absolute;right:16px;top:6px;padding:0}
+  .cwlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 0 14px}
+  .cwk{padding:0 16px}
+  .cwk+.cwk{border-left:1px solid var(--line)}
+  .cwlist>.empty{grid-column:1/-1;padding:6px 24px 0}
+  .cwlist h3{font-size:15px;margin-top:8px}
+  .cwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;align-items:start}
+  .cwlist h4{margin-top:6px}
+}
 .add{display:flex;align-items:center;gap:8px;padding:9px 0 9px 22px;color:var(--sub);cursor:text;width:100%;text-align:left}
 .add i{width:20px;height:20px;border-radius:50%;border:1.5px dashed var(--ring);flex:none}
 .empty{padding:14px 0 4px 22px;color:var(--sub);font-size:14px}
@@ -970,10 +985,10 @@ function renderWork() {
     for (const w of all) if (w.due >= a && w.due <= z) { const k = w.cls && groups.has(w.cls) ? w.cls : "?" + (w.course || ""); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
     const html = [...groups].filter(g => g[1].length).sort((x, y) => (state.classes.find(c => c.id === x[0])?.slot ?? 9) - (state.classes.find(c => c.id === y[0])?.slot ?? 9)).map(([k, ws]) => {
       const c = state.classes.find(x => x.id === k);
-      return '<h4 style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span>' + esc(c ? c.name : ws[0].course || "No class") + "</span>" +
-        (!c && ws[0].course ? '<select data-course="' + esc(ws[0].course) + '" aria-label="Class for ' + esc(ws[0].course) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + '<option value="-">Hide this course</option></select>' : "") + "</h4>" + ws.map(workHtml).join("");
+      return '<div><h4 style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span>' + esc(c ? c.name : ws[0].course || "No class") + "</span>" +
+        (!c && ws[0].course ? '<select data-course="' + esc(ws[0].course) + '" aria-label="Class for ' + esc(ws[0].course) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + '<option value="-">Hide this course</option></select>' : "") + "</h4>" + ws.map(workHtml).join("") + "</div>";
     }).join("");
-    return "<h3>" + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html || '<p class="empty">Nothing due.</p>');
+    return '<section class="cwk"><h3>' + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html ? '<div class="cwg">' + html + "</div>" : '<p class="empty">Nothing due.</p>') + "</section>";
   };
   $("cwlist").innerHTML = (any ? "" : '<p class="empty">Connect Canvas or add a syllabus, then drag what is due into your lists.</p>') + section("This week", ws) + section("Next week", addDays(ws, 7));
   $("cwCanvas").textContent = canvas.url ? "Canvas" : "Connect Canvas";
