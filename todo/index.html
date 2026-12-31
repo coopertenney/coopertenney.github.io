@@ -152,6 +152,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .cwlist h4 span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cwlist h4 select{font:inherit;font-weight:400;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:130px}
 .cwlist .empty{padding:6px 8px}
+@media (max-width:760px){.cwk{border-radius:12px;padding:2px 8px 12px;margin-top:12px}}
 .wi{display:flex;align-items:flex-start;gap:6px;padding:0 2px 0 0;border-bottom:1px solid var(--line);cursor:grab;user-select:none;-webkit-user-select:none}
 .wi .grip{padding-top:10px}
 .wi:hover .grip{opacity:.7}
@@ -173,19 +174,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #cwd .rv input{font-size:14px;padding:5px 6px}
 #cwd .rv input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
 #cwd .go:disabled{opacity:.5}
+#cwd .cr{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:8px;align-items:center;color:var(--ink);min-height:34px}
+#cwd .cr i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+#cwd .cr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cwd .cr small{color:var(--sub);font-size:13px}
+#cwd .cr button{border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:13px}
+#cwd .cr button:hover{background:var(--hov)}
+#cwd .cr select{font-size:14px;padding:4px 6px;width:150px}
+/* this week is pink, next week light blue */
+.cwk{--cw:light-dark(#fde4ed,#3b2530);--bg:var(--cw);--line:light-dark(rgb(0 0 0/.09),rgb(255 255 255/.12));--hov:light-dark(rgb(0 0 0/.06),rgb(255 255 255/.1));--sub:light-dark(#6b6b70,#a8a8ad);background:var(--cw)}
+.cwk+.cwk{--cw:light-dark(#dff0fd,#1e2f3e)}
 /* laptop: a strip along the bottom, the two weeks side by side and each class its own small column */
 @media (min-width:761px){
   .cols:not(.cwon)>[data-col=work]{display:none}
-  .cols.cwon{grid-template-rows:minmax(0,1fr) fit-content(42%)}
-  [data-col=work]{grid-column:1/-1;height:auto;border-left:0;border-top:1px solid var(--line);background:var(--bar);--bg:var(--bar);position:relative}
-  [data-col=work] .head{padding:10px 24px 0;align-items:baseline}
-  [data-col=work] .head h2{font-size:17px;letter-spacing:0}
-  .cwbtns{position:absolute;right:16px;top:6px;padding:0}
-  .cwlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 0 14px}
-  .cwk{padding:0 16px}
-  .cwk+.cwk{border-left:1px solid var(--line)}
-  .cwlist>.empty{grid-column:1/-1;padding:6px 24px 0}
-  .cwlist h3{font-size:15px;margin-top:8px}
+  .cols.cwon{grid-template-rows:minmax(0,1fr) 44%}
+  [data-col=work]{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);position:relative}
+  [data-col=work] .head{display:none}
+  .cwbtns{position:absolute;right:10px;top:8px;padding:0;z-index:2}
+  .cwbtns .tb{color:light-dark(#55555a,#b4b4b9)}
+  .cwbtns .tb:hover{background:light-dark(rgb(0 0 0/.06),rgb(255 255 255/.1));color:var(--ink)}
+  .cwlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0}
+  .cwk{padding:0 16px 16px}
+  .cwlist h3{position:sticky;top:0;z-index:1;background:var(--cw);margin:0;padding:12px 8px 6px;font-size:20px}
   .cwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;align-items:start}
   .cwlist h4{margin-top:6px}
 }
@@ -369,7 +379,7 @@ body.wkmode .seg{display:none!important}
   <section class="col" data-col="today"><div class="head"><h2>Today</h2><p id="sub-today"></p></div><ul class="list" id="list-today"></ul></section>
   <section class="col" data-col="todo"><div class="head"><h2>Todo</h2><p id="sub-todo"></p></div><ul class="list" id="list-todo"></ul></section>
   <section class="col" data-col="later"><div class="head"><h2>For later</h2><p id="sub-later"></p></div><ul class="list" id="list-later"></ul></section>
-  <section class="col" data-col="work"><div class="head"><h2>Coursework</h2><p id="sub-work"></p></div><div class="cwbtns"><button type="button" class="tb" data-cw="canvas" id="cwCanvas">Connect Canvas</button><button type="button" class="tb" data-cw="syllabus">Add syllabus</button><button type="button" class="tb" data-cw="unhide" id="cwUnhide" hidden></button></div><div class="cwlist" id="cwlist"></div></section>
+  <section class="col" data-col="work"><div class="head"><h2>Coursework</h2><p id="sub-work"></p></div><div class="cwbtns"><button type="button" class="tb" data-cw="canvas" id="cwCanvas">Connect Canvas</button><button type="button" class="tb" data-cw="syllabus">Syllabuses</button><button type="button" class="tb" data-cw="unhide" id="cwUnhide" hidden></button></div><div class="cwlist" id="cwlist"></div></section>
 </main>
 <section class="wk" id="week" hidden aria-label="Week">
   <aside class="tray" id="tray">
@@ -978,7 +988,7 @@ function workHtml(w) {
 function renderWork() {
   if (drag || document.activeElement?.closest("#cwlist select")) return;
   const all = workItems(), ws = weekOf(dayKey()), md = k => kd(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  const cs = nowClasses(), any = canvas.url || state.work.length;
+  const cs = nowClasses();
   const section = (title, a) => {
     const z = addDays(a, 6), groups = new Map();
     for (const c of state.classes) if (c.name) groups.set(c.id, []);
@@ -990,9 +1000,10 @@ function renderWork() {
     }).join("");
     return '<section class="cwk"><h3>' + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html ? '<div class="cwg">' + html + "</div>" : '<p class="empty">Nothing due.</p>') + "</section>";
   };
-  $("cwlist").innerHTML = (any ? "" : '<p class="empty">Connect Canvas or add a syllabus, then drag what is due into your lists.</p>') + section("This week", ws) + section("Next week", addDays(ws, 7));
-  $("cwCanvas").textContent = canvas.url ? "Canvas" : "Connect Canvas";
+  $("cwlist").innerHTML = section("This week", ws) + section("Next week", addDays(ws, 7));
+  $("cwCanvas").textContent = !canvas.url ? "Connect Canvas" : canvasErr ? "Canvas didn't update" : "Canvas";
   $("sub-work").textContent = canvas.url ? (canvasErr ? "Canvas didn't update" : canvas.syncedAt ? "Canvas updated " + new Date(canvas.syncedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "") : "";
+  $("cwCanvas").title = $("sub-work").textContent;
   const ids = new Set((canvas.items || []).concat(state.work).map(w => w.id)), n = state.hiddenWork.filter(id => ids.has(id)).length + Object.values(state.courseMap).filter(v => v === "-").length;
   $("cwUnhide").hidden = !n; $("cwUnhide").textContent = "Show " + n + " hidden";
 }
@@ -1114,20 +1125,33 @@ function cwdHtml(mode, msg) {
   const d = $("cwd"), cs = nowClasses(), m = '<p class="msg" id="cwMsg">' + esc(msg || "") + "</p>"; d.dataset.mode = mode;
   if (mode === "canvas") {
     d.innerHTML = "<h3>Canvas</h3>" + (!user ? "<p>Sign in to sync first (the cloud button at the top), then connect Canvas.</p>"
-      : canvas.url ? "<p>Connected. " + (canvasErr ? esc(canvasErr) : (canvas.items || []).length + " assignments with due dates.") + '</p><button type="button" class="go" data-d="refresh">Refresh now</button><button type="button" class="lk" data-d="off">Disconnect</button>' + m
-      : '<p>Open your <a href="https://canvas.stanford.edu/calendar" target="_blank" rel="noopener noreferrer">Canvas calendar</a>, click <b class="msg">Calendar Feed</b> at the bottom right, copy the link and paste it here. The link is private, so don\'t share it.</p><input id="cwUrl" type="url" placeholder="https://canvas.stanford.edu/feeds/calendars/…" aria-label="Canvas calendar feed link" autocomplete="off"><button type="button" class="go" data-d="connect">Connect</button>' + m);
+      : canvas.url ? "<p>Connected. " + (canvasErr ? esc(canvasErr) : (canvas.items || []).length + " assignments with due dates, from every class on your Canvas.") + '</p>' + coursesHtml(cs) + '<button type="button" class="go" data-d="refresh">Refresh now</button><button type="button" class="lk" data-d="off">Disconnect</button>' + m
+      : '<p>Open your <a href="https://canvas.stanford.edu/calendar" target="_blank" rel="noopener noreferrer">Canvas calendar</a>, click <b class="msg">Calendar Feed</b> at the bottom right, copy the link and paste it here. One link covers all your classes. The link is private, so don\'t share it.</p><input id="cwUrl" type="url" placeholder="https://canvas.stanford.edu/feeds/calendars/…" aria-label="Canvas calendar feed link" autocomplete="off"><button type="button" class="go" data-d="connect">Connect</button>' + m);
   } else if (mode === "review") {
     d.innerHTML = "<h3>Check what was found</h3><p>" + (cwDraft.some(x => !x.on) ? "Lines that don't look like work are unchecked." : "Fix anything that looks off.") + "</p>" +
       cwDraft.map((x, i) => '<div class="rv" data-i="' + i + '"><input type="checkbox"' + (x.on ? " checked" : "") + ' aria-label="Include"><input type="text" value="' + esc(x.text) + '" aria-label="Title"><input type="date" value="' + esc(x.due) + '" aria-label="Due"></div>').join("") +
       '<button type="button" class="go" data-d="add"></button><button type="button" class="lk" data-d="back">Back</button>';
     countDraft();
+  } else if (mode === "upload") {
+    const c = cs.find(x => x.id === cwCls); if (!c) return cwdHtml("syllabus");
+    d.innerHTML = "<h3>" + esc(c.name) + ' syllabus</h3><input type="file" id="cwFile" multiple accept=".pdf,.txt,application/pdf,text/plain" aria-label="Syllabus files"><textarea id="cwText" placeholder="Or paste the schedule here" aria-label="Syllabus text"></textarea><button type="button" class="go" data-d="find">Find due dates</button>' +
+      '<button type="button" class="lk" data-d="list">All classes</button><button type="button" class="lk" data-d="wipe"' + (state.work.some(w => w.cls === cwCls) ? "" : " hidden") + ">Remove this class's syllabus items</button>" + m;
   } else if (!cs.length) {
     d.innerHTML = '<h3>Add syllabus</h3><p>Name this quarter\'s classes first, so the work can be grouped by class.</p><button type="button" class="go" data-d="classes">Name classes</button>';
   } else {
-    d.innerHTML = '<h3>Add syllabus</h3><select id="cwSel" aria-label="Class">' + cs.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cwCls ? " selected" : "") + ">" + esc(c.name) + (state.work.some(w => w.cls === c.id) ? " (has a syllabus)" : "") + "</option>").join("") + '</select><input type="file" id="cwFile" accept=".pdf,.txt,application/pdf,text/plain" aria-label="Syllabus file"><textarea id="cwText" placeholder="Or paste the schedule here" aria-label="Syllabus text"></textarea><button type="button" class="go" data-d="find">Find due dates</button>' +
-      '<button type="button" class="lk" data-d="wipe"' + (state.work.length ? "" : " hidden") + ">Remove this class's syllabus items</button>" + m;
+    d.innerHTML = "<h3>Syllabuses</h3><p>Add as many as you like for each class.</p>" + cs.map(c => { const n = state.work.filter(w => w.cls === c.id).length; return '<div class="cr" style="--c:' + classColor(c) + '"><i></i><span>' + esc(c.name) + (n ? " <small>" + n + (n === 1 ? " item" : " items") + "</small>" : "") + '</span><button type="button" data-d="pick" data-c="' + esc(c.id) + '">' + (n ? "Add more" : "Add") + "</button></div>"; }).join("") + (cs.length < 4 ? '<button type="button" class="lk" data-d="classes">Name more classes</button>' : "") + m;
   }
 }
+// which class each Canvas course belongs to; matched by course number, changeable here
+function coursesHtml(cs) {
+  return [...new Set((canvas.items || []).map(w => w.course).filter(Boolean))].sort().map(k => { const cur = courseClass(k), c = cs.find(x => x.id === cur);
+    return '<div class="cr" style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span title="' + esc(k) + '">' + esc(k) + '</span><select data-course="' + esc(k) + '" aria-label="Class for ' + esc(k) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '"' + (x.id === cur ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + '<option value="-"' + (cur === "-" ? " selected" : "") + ">Hidden</option></select></div>"; }).join("");
+}
+$("cwd").addEventListener("change", e => {
+  const k = e.target.dataset.course; if (k == null) return;
+  if (e.target.value) state.courseMap[k] = e.target.value; else delete state.courseMap[k];
+  render(); save(); cwdHtml("canvas");
+});
 function countDraft() { const n = cwDraft.filter(x => x.on).length, b = $("cwd").querySelector('[data-d="add"]'); if (b) { b.textContent = "Add " + n + (n === 1 ? " item" : " items"); b.disabled = !n; } }
 function closeCwd() { if ($("cwd").hidden) return; $("cwd").hidden = true; cwDraft = null; $("cwd").innerHTML = ""; renderWork(); applyPending(); }
 document.querySelector(".cwbtns").addEventListener("click", e => {
@@ -1156,23 +1180,25 @@ $("cwd").addEventListener("click", async e => {
     canvas = {}; canvasErr = ""; keep(CANVAS, canvas); closeCwd();
   } else if (k === "classes") { closeCwd(); openClp($("clsBtn").offsetParent ? $("clsBtn") : $("cwCanvas"), null); }
   else if (k === "find") {
-    cwCls = $("cwSel").value; const f = $("cwFile").files[0]; let text = $("cwText").value;
+    const fs = [...$("cwFile").files]; let text = $("cwText").value;
     b.disabled = true; say("Reading…");
-    try { if (f) text += "\n" + (/\.pdf$/i.test(f.name) || f.type === "application/pdf" ? await pdfText(f) : await f.text()); }
+    try { for (const f of fs) text += "\n" + (/\.pdf$/i.test(f.name) || f.type === "application/pdf" ? await pdfText(f) : await f.text()); }
     catch { b.disabled = false; return say("Couldn't read that file. Try pasting the schedule instead."); }
     if ($("cwd").hidden) return;
     b.disabled = false; cwDraft = findWork(text);
     if (!cwDraft.length) return say(text.trim() ? "No dates found. If the PDF is a scan, paste the schedule instead." : "Choose a file or paste the schedule.");
     cwdHtml("review");
-  } else if (k === "back") cwdHtml("syllabus");
+  } else if (k === "back") { cwDraft = null; cwdHtml("upload"); }
+  else if (k === "list") cwdHtml("syllabus");
+  else if (k === "pick") { cwCls = b.dataset.c; cwdHtml("upload"); }
   else if (k === "add") {
     const rows = cwDraft.filter(x => x.on && x.due && x.text.trim()), had = new Set(state.work.filter(w => w.cls === cwCls).map(w => w.due + plainKey(w.text)));
     const fresh = rows.filter(x => !had.has(x.due + plainKey(x.text)));
     remember("Added " + fresh.length + " from the syllabus");
-    state.work.push(...fresh.map(x => ({ id: uid(), cls: cwCls, text: x.text.trim(), due: x.due }))); closeCwd(); render(); save();
+    state.work.push(...fresh.map(x => ({ id: uid(), cls: cwCls, text: x.text.trim(), due: x.due }))); cwDraft = null; render(); save(); cwdHtml("syllabus"); // back to the list, ready for the next class
   } else if (k === "wipe") {
-    const id = $("cwSel").value, out = state.work.filter(w => w.cls === id); if (!out.length) return say("That class has no syllabus items.");
-    remember("Syllabus items removed"); bury(out.map(w => w.id)); state.work = state.work.filter(w => w.cls !== id); closeCwd(); render(); save();
+    const id = cwCls, out = state.work.filter(w => w.cls === id); if (!out.length) return say("That class has no syllabus items.");
+    remember("Syllabus items removed"); bury(out.map(w => w.id)); state.work = state.work.filter(w => w.cls !== id); render(); save(); cwdHtml("syllabus");
   }
 });
 document.addEventListener("pointerdown", e => { if (!$("cwd").hidden && !$("cwd").contains(e.target) && !cwDraft && !e.target.closest(".cwbtns")) closeCwd(); });
