@@ -184,6 +184,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* this week is outlined in pink, next week in light blue */
 .cwk{border:2px solid light-dark(#f7a8c4,#b8607f);border-radius:12px}
 .cwk+.cwk{border-color:light-dark(#93cdf5,#4f8db8)}
+.cwk.drop{background:light-dark(#fdeaf1,#33262b)}
+.cwk+.cwk.drop{background:light-dark(#e8f4fd,#232d35)}
+.cwk.drop h3{background:inherit!important}
+/* tasks in a week box: the hover buttons sit over the text, so a narrow class column keeps its width */
+@media (hover:hover){
+  .cwg .row .xd,.cwg .row .acts{position:absolute;top:0;background:var(--bg);border-radius:6px}
+  .cwg .row .xd{right:0}.cwg .row .acts{right:24px;margin:7px 0 0}
+}
 /* laptop: a strip along the bottom, the two weeks side by side and each class its own small column */
 @media (min-width:761px){
   .cols:not(.cwon)>[data-col=work]{display:none}
@@ -416,6 +424,8 @@ body.wkmode .seg{display:none!important}
 <script>
 {
 const COLS = ["today", "todo", "later"];
+// tasks dropped into This week / Next week live in a fourth list, cols.week; t.wk is the Sunday of the week they were put in
+const LISTS = [...COLS, "week"];
 const CACHE = "todo-board-v2";
 const DEF_TYPES = [{ id: "class", name: "Class", color: "#007aff", mins: 50 }, { id: "study", name: "Study", color: "#34c759", mins: 60 }, { id: "pset", name: "Work on pset", color: "#af52de", mins: 90 }];
 const $ = id => document.getElementById(id);
@@ -428,7 +438,7 @@ const blank = () => ({ day: "", cols: { today: [], todo: [], later: [] }, archiv
 function fix(s) {
   s = s && typeof s === "object" ? s : blank();
   s.cols = s.cols || {};
-  for (const c of COLS) s.cols[c] = Array.isArray(s.cols[c]) ? s.cols[c] : [];
+  for (const c of LISTS) s.cols[c] = Array.isArray(s.cols[c]) ? s.cols[c] : [];
   s.archive = Array.isArray(s.archive) ? s.archive : [];
   s.types = Array.isArray(s.types) ? s.types : JSON.parse(JSON.stringify(DEF_TYPES));
   s.blocks = Array.isArray(s.blocks) ? s.blocks : [];
@@ -447,7 +457,7 @@ try { state = fix(JSON.parse(localStorage.getItem(CACHE))); } catch {}
 
 // ---------- model ----------
 function find(id) {
-  for (const c of COLS) { const i = state.cols[c].findIndex(t => t.id === id); if (i >= 0) return { c, i, t: state.cols[c][i] }; }
+  for (const c of LISTS) { const i = state.cols[c].findIndex(t => t.id === id); if (i >= 0) return { c, i, t: state.cols[c][i] }; }
   return null;
 }
 function blockLen(arr, i) {
@@ -470,20 +480,33 @@ let freshId = null, openTime = null;
 function normalize() {
   // at most one empty task per list: the one being typed in (or just created); other blanks go
   const isBlank = t => !String(t.text || "").trim() && !t.note && !t.due && !t.minutes;
-  const fresh = freshId && COLS.some(c => state.cols[c].some(t => t.id === freshId && isBlank(t)));
+  const fresh = freshId && LISTS.some(c => state.cols[c].some(t => t.id === freshId && isBlank(t)));
   const keepId = fresh ? freshId : document.activeElement?.closest?.(".row")?.dataset.id;
-  for (const c of COLS) {
+  for (const c of LISTS) {
     const blanks = state.cols[c].filter(isBlank);
     const keep = blanks.find(t => t.id === keepId) || null;
     if (blanks.length > (keep ? 1 : 0)) state.cols[c] = state.cols[c].filter(t => !blanks.includes(t) || t === keep);
   }
-  for (const c of COLS) {
+  for (const c of LISTS) {
     const a = state.cols[c];
     a.forEach(t => { t.indent = t.indent ? 1 : 0; });
     if (a[0]) a[0].indent = 0;
   }
   // subtasks used to stay in the list crossed out; any still marked done go to the archive
-  for (const c of COLS) state.cols[c].filter(t => t.done).forEach(t => fileAway(t.id));
+  for (const c of LISTS) state.cols[c].filter(t => t.done).forEach(t => fileAway(t.id));
+  for (const c of COLS) state.cols[c].forEach(t => { delete t.wk; });
+  // the week list is kept in the order it is shown: this week, then next, by class; subtasks follow their task
+  const wk = state.cols.week, blocks = [];
+  for (const t of wk) { if (t.indent && blocks.length) { blocks[blocks.length - 1].push(t); t.wk = blocks[blocks.length - 1][0].wk; } else { t.indent = 0; t.wk = t.wk || weekOf(dayKey()); blocks.push([t]); } }
+  const ord = t => (inNext(t) ? 1e9 : 0) + (classOf(t)?.slot ?? 1e6);
+  state.cols.week = blocks.sort((x, y) => ord(x[0]) - ord(y[0])).flat();
+}
+const inNext = t => t.wk > weekOf(dayKey()); // anything left from an earlier week stays in This week
+// a task can become a subtask of the one above it; in the week boxes only if that one is in the same week and class
+function canSub(c, i) {
+  if (i < 1) return false; if (c !== "week") return true;
+  const a = state.cols.week; let j = i - 1; while (j > 0 && a[j].indent) j--;
+  return inNext(a[j]) === inNext(a[i]) && classOf(a[j])?.id === classOf(a[i])?.id;
 }
 let undoSnap = null;
 function remember(msg) { undoSnap = JSON.stringify(state); toast(msg); }
@@ -611,7 +634,7 @@ function actsHtml(t, i, c) {
     (t.note ? "" : '<button type="button" class="ai" data-act="note" title="Add note" aria-label="Add note">' + NOTE + "</button>") +
     (t.due ? "" : '<label class="ai fd" title="Add date">' + CAL + '<input type="date" value="" aria-label="Add date"></label>') +
     (t.minutes ? "" : '<button type="button" class="ai" data-act="time" title="Add time" aria-label="Add time">' + CLOCK + "</button>") +
-    (t.indent || i > 0 ? '<button type="button" class="ai fi" data-ind="' + (t.indent ? 0 : 1) + '" title="' + (t.indent ? "Make task" : "Make subtask") + '" aria-label="' + (t.indent ? "Make task" : "Make subtask") + '">' + (t.indent ? OUTD : IND) + "</button>" : "") +
+    (t.indent || canSub(c, i) ? '<button type="button" class="ai fi" data-ind="' + (t.indent ? 0 : 1) + '" title="' + (t.indent ? "Make task" : "Make subtask") + '" aria-label="' + (t.indent ? "Make task" : "Make subtask") + '">' + (t.indent ? OUTD : IND) + "</button>" : "") +
     '</span><span class="dots" aria-hidden="true">' + DOTS + "</span></span>";
 }
 // once focus leaves a task, redraw it so its icons and fields match what was just added or cleared
@@ -706,11 +729,12 @@ cols.addEventListener("keydown", e => {
     if (!t.text.trim()) { if (t.indent) { t.indent = 0; render(); focusLine(id, 0); save(); } else el.blur(); return; }
     const [before, after] = splitLine(el, off); setLine(t, before);
     const n = { id: uid(), text: "", indent: t.indent || (a[i + 1] && a[i + 1].indent === 1 ? 1 : 0) }; setLine(n, after);
+    if (c === "week") { n.wk = t.wk; if (t.cls && !n.indent) n.cls = t.cls; }
     if (!n.text) freshId = n.id;
     a.splice(i + 1, 0, n); render(); focusLine(n.id, 0); save();
   } else if (e.key === "Tab") {
     e.preventDefault();
-    if (e.shiftKey) t.indent = 0; else if (i > 0) t.indent = 1;
+    if (e.shiftKey) t.indent = 0; else if (canSub(c, i)) { t.indent = 1; if (c === "week") delete t.cls; }
     render(); focusLine(id, off); save();
   } else if (e.key === "Backspace" && collapsed && off === 0) {
     if (t.indent) { e.preventDefault(); t.indent = 0; render(); focusLine(id, 0); save(); }
@@ -763,7 +787,7 @@ cols.addEventListener("click", e => {
     return;
   }
   const fi = e.target.closest(".fi");
-  if (fi) { const id = idOf(fi), f = find(id); if (f && (f.i > 0 || fi.dataset.ind === "0")) { f.t.indent = +fi.dataset.ind; render(); focusLine(id); save(); } return; }
+  if (fi) { const id = idOf(fi), f = find(id); if (f && (fi.dataset.ind === "0" || canSub(f.c, f.i))) { f.t.indent = +fi.dataset.ind; render(); focusLine(id); save(); } return; }
   if (e.target.closest(".fx")) { const f = find(idOf(e.target)); if (f) { delete f.t[e.target.closest(".fx").dataset.k]; render(); save(); } return; }
   if (e.target.matches(".fd input")) { try { e.target.showPicker(); } catch {} return; }
   const body = e.target.closest(".body");
@@ -869,7 +893,7 @@ $("alist").addEventListener("click", e => {
     const home = under && find(under);
     if (home && !home.t.indent) state.cols[home.c].splice(home.i + blockLen(state.cols[home.c], home.i), 0, Object.assign(p, { indent: 1 }));
     else
-    state.cols[COLS.includes(from) ? from : "todo"].unshift(Object.assign(p, { indent: 0 }), ...(subs || []).map(s => Object.assign(s, { indent: 1 })));
+    state.cols[LISTS.includes(from) ? from : "todo"].unshift(Object.assign(p, { indent: 0 }), ...(subs || []).map(s => Object.assign(s, { indent: 1 })));
   } else return;
   render(); save();
 });
@@ -891,9 +915,20 @@ cols.addEventListener("pointerdown", e => {
   drag = { id, ids: new Set(state.cols[f.c].slice(f.i, f.i + n).map(t => t.id)), single: n === 1, wasSub: f.t.indent === 1, fromCol: f.c, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, row: grip.closest(".row") };
   try { grip.setPointerCapture(e.pointerId); } catch {}
 });
+// over a week box: the task keeps its class, so it can only be ordered within that class's group
+function weekTarget(box, el, y) {
+  const cls = (drag.work ? drag.work.cls : classOf(find(drag.id)?.t || {})?.id) || "", out = { c: "week", wk: box.dataset.wk, before: null, box, list: box };
+  const g = el.closest("[data-g]"); if (!g || g.dataset.g !== cls) return out;
+  const rows = [...g.querySelectorAll(".row")].filter(r => !drag.ids.has(r.dataset.id)), at = rows.find(r => { const b = r.getBoundingClientRect(); return !find(r.dataset.id)?.t.indent && y < b.top + b.height / 2; });
+  if (!rows.length) return out;
+  const gr = g.getBoundingClientRect();
+  return Object.assign(out, { before: at ? at.dataset.id : null, lineY: at ? at.getBoundingClientRect().top : rows[rows.length - 1].getBoundingClientRect().bottom, left: gr.left + 20, width: gr.width - 24 });
+}
 function target(x, y) {
   const el = document.elementFromPoint(x, y), seg = el && el.closest(".seg button");
+  if (seg && seg.dataset.go === "3") return { c: "week", wk: weekOf(dayKey()), before: null, seg };
   if (seg) return COLS[seg.dataset.go] ? { c: COLS[seg.dataset.go], idx: 0, indent: 0, seg } : null;
+  const box = el && el.closest(".cwk"); if (box) return weekTarget(box, el, y);
   const colEl = el && el.closest(".col"); if (!colEl || !COLS.includes(colEl.dataset.col)) return null;
   const c = colEl.dataset.col, list = colEl.querySelector(".list"), lr = list.getBoundingClientRect();
   const items = state.cols[c].filter(t => !drag.ids.has(t.id));
@@ -924,18 +959,26 @@ cols.addEventListener("pointermove", e => {
   drag.ghost.style.left = (e.clientX - 20) + "px"; drag.ghost.style.top = (e.clientY - drag.dy) + "px";
   const t = drag.t = target(e.clientX, e.clientY);
   segs.forEach(b => b.classList.toggle("drop", !!t && b === t.seg));
+  document.querySelectorAll(".cwk").forEach(b => b.classList.toggle("drop", !!t && b === t.box));
   if (!t || t.seg) { ind.style.display = "none"; return; }
-  Object.assign(ind.style, { display: "block", top: (t.lineY - 1) + "px", left: t.left + "px", width: t.width + "px" });
+  if (t.lineY == null) ind.style.display = "none"; else Object.assign(ind.style, { display: "block", top: (t.lineY - 1) + "px", left: t.left + "px", width: t.width + "px" });
   const lr = t.list.getBoundingClientRect();
-  if (e.clientY < lr.top + 40) t.list.scrollTop -= 14; else if (e.clientY > lr.bottom - 40) t.list.scrollTop += 14;
+  if (e.clientY < lr.top + 40) t.list.scrollTop -= 14; else if (e.clientY > lr.bottom - 40 && [...t.list.querySelectorAll(".row,.wi")].some(r => r.getBoundingClientRect().bottom > lr.bottom)) t.list.scrollTop += 14; // only when more tasks are hidden below
 });
+const weekIdx = t => { const i = state.cols.week.findIndex(x => x.id === t.before); return i < 0 ? state.cols.week.length : i; };
 function endDrag(drop) {
   if (!drag) return;
   const d = drag; drag = null; ind.style.display = "none"; d.ghost?.remove();
-  document.querySelectorAll(".row.dragging,.wi.dragging,.seg .drop").forEach(r => r.classList.remove("dragging", "drop"));
+  document.querySelectorAll(".row.dragging,.wi.dragging,.seg .drop,.cwk.drop").forEach(r => r.classList.remove("dragging", "drop"));
   if (!drop || !d.on || !d.t) { applyPending(); return; }
-  if (d.work) { addWork(d.work, d.t.c, d.t.idx); applyPending(); return; }
+  const toWeek = d.t.c === "week";
+  // coursework is already shown in the week it is due, so dropping it there changes nothing
+  if (d.work) { if (!toWeek || d.t.wk !== weekOf(d.work.due)) addWork(d.work, d.t.c, toWeek ? weekIdx(d.t) : d.t.idx, d.t.wk); applyPending(); return; }
   const blk = takeBlock(d.id); if (!blk.length) return;
+  if (toWeek) {
+    blk[0].indent = 0; blk.forEach(t => { t.wk = d.t.wk; });
+    state.cols.week.splice(weekIdx(d.t), 0, ...blk); render(); save(); applyPending(); return;
+  }
   blk[0].indent = d.t.indent;
   state.cols[d.t.c].splice(d.t.idx, 0, ...blk);
   render(); save(); applyPending();
@@ -978,7 +1021,7 @@ function courseClass(course) {
 const plainKey = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
 function workItems() {
   const used = new Set(state.hiddenWork), add = t => { if (t.src) used.add(t.src); };
-  for (const c of COLS) state.cols[c].forEach(add);
+  for (const c of LISTS) state.cols[c].forEach(add);
   state.archive.forEach(a => { add(a); (a.subs || []).forEach(add); });
   const cv = (canvas.items || []).map(w => Object.assign({}, w, { cls: courseClass(w.course) })).filter(w => w.cls !== "-");
   // the same assignment listed on both Canvas and the syllabus shows once
@@ -993,18 +1036,22 @@ function workHtml(w) {
 }
 function renderWork() {
   if (drag || document.activeElement?.closest("#cwlist select")) return;
-  const all = workItems(), ws = weekOf(dayKey()), md = k => kd(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (!rendering && document.activeElement?.closest("#cwlist .row")) return; // someone is typing in a week box
+  const all = workItems(), ws0 = weekOf(dayKey()), ws = weekOf(dayKey()), md = k => kd(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const cs = nowClasses();
   const section = (title, a) => {
     const z = addDays(a, 6), groups = new Map();
     for (const c of state.classes) if (c.name) groups.set(c.id, []);
     for (const w of all) if (w.due >= a && w.due <= z) { const k = w.cls && groups.has(w.cls) ? w.cls : "?" + (w.course || ""); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
-    const html = [...groups].filter(g => g[1].length).sort((x, y) => (state.classes.find(c => c.id === x[0])?.slot ?? 1e9) - (state.classes.find(c => c.id === y[0])?.slot ?? 1e9)).map(([k, ws]) => {
+    const rows = {}; let key = "";
+    state.cols.week.forEach((t, i) => { if (inNext(t) !== (a > ws0)) return; if (!t.indent) key = classOf(t)?.id || "?"; rows[key] = (rows[key] || "") + rowHtml(t, i, "week"); });
+    for (const k in rows) if (!groups.has(k)) groups.set(k, []);
+    const html = [...groups].filter(g => g[1].length || rows[g[0]]).sort((x, y) => (state.classes.find(c => c.id === x[0])?.slot ?? 1e9) - (state.classes.find(c => c.id === y[0])?.slot ?? 1e9)).map(([k, ws]) => {
       const c = state.classes.find(x => x.id === k);
-      return '<div><h4 style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span>' + esc(c ? c.name : ws[0].course || "No class") + "</span>" +
-        (!c && ws[0].course ? '<select data-course="' + esc(ws[0].course) + '" aria-label="Class for ' + esc(ws[0].course) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + '<option value="-">Hide this course</option></select>' : "") + "</h4>" + ws.map(workHtml).join("") + "</div>";
+      return '<div data-g="' + esc(c ? c.id : "") + '"><h4 style="--c:' + (c ? classColor(c) : "var(--ring)") + '"><i></i><span>' + esc(c ? c.name : ws[0]?.course || "No class") + "</span>" +
+        (!c && ws[0]?.course ? '<select data-course="' + esc(ws[0].course) + '" aria-label="Class for ' + esc(ws[0].course) + '"><option value="">Which class?</option>' + cs.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + '<option value="-">Hide this course</option></select>' : "") + "</h4>" + ws.map(workHtml).join("") + (rows[k] || "") + "</div>";
     }).join("");
-    return '<section class="cwk"><h3>' + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html ? '<div class="cwg">' + html + "</div>" : '<p class="empty">Nothing due.</p>') + "</section>";
+    return '<section class="cwk" data-wk="' + a + '"><h3>' + title + " <small>" + md(a) + " – " + md(z) + "</small></h3>" + (html ? '<div class="cwg">' + html + "</div>" : '<p class="empty">Nothing due.</p>') + "</section>";
   };
   const tops = [...$("cwlist").children].map(k => k.scrollTop); // keep each week's scroll place
   $("cwlist").innerHTML = section("This week", ws) + section("Next week", addDays(ws, 7));
@@ -1015,11 +1062,12 @@ function renderWork() {
   const ids = new Set((canvas.items || []).concat(state.work).map(w => w.id)), n = state.hiddenWork.filter(id => ids.has(id)).length + Object.values(state.courseMap).filter(v => v === "-").length;
   $("cwUnhide").hidden = !n; $("cwUnhide").textContent = "Show " + n + " hidden";
 }
-function addWork(w, c, idx) {
-  remember("Added to " + (c === "today" ? "Today" : c === "todo" ? "Todo" : "For later"));
+function addWork(w, c, idx, wk) {
+  remember((c === "week" ? "Moved to " : "Added to ") + (c === "week" ? (wk > weekOf(dayKey()) ? "Next week" : "This week") : c === "today" ? "Today" : c === "todo" ? "Todo" : "For later"));
   const t = { id: uid(), text: w.text, indent: 0, due: w.due, src: w.id };
   if (state.classes.some(k => k.id === w.cls)) t.cls = w.cls;
   if (w.url) t.note = w.url;
+  if (c === "week") t.wk = wk;
   state.cols[c].splice(idx, 0, t); render(); save();
 }
 const workOf = el => { const id = el.closest(".wi")?.dataset.w; return id && workItems().find(w => w.id === id); };
@@ -1600,9 +1648,9 @@ function flush() {
 function mergeBoards(win, lose) {
   win = fix(JSON.parse(JSON.stringify(win))); lose = fix(JSON.parse(JSON.stringify(lose)));
   const gone = new Set(win.gone.concat(lose.gone)), have = new Set();
-  for (const c of COLS) win.cols[c].forEach(t => have.add(t.id));
+  for (const c of LISTS) win.cols[c].forEach(t => have.add(t.id));
   win.archive.forEach(a => { have.add(a.id); (a.subs || []).forEach(x => have.add(x.id)); });
-  for (const c of COLS) {
+  for (const c of LISTS) {
     const out = win.cols[c]; let top = 0;
     lose.cols[c].forEach((t, i) => {
       if (have.has(t.id) || gone.has(t.id) || !String(t.text || "").trim()) return;
@@ -1656,7 +1704,7 @@ async function pull() {
     q.data.forEach(take);
     if (!q.data.some(r => r.key === "canvas") && canvas.url) { canvas = {}; keep(CANVAS, canvas); renderWork(); }
     refreshCanvas();
-    if (!q.data.some(r => r.key === "board")) { meta.baseRev = null; synced = true; if (state.archive.length || COLS.some(c => state.cols[c].length) || state.blocks.length) flush(); }
+    if (!q.data.some(r => r.key === "board")) { meta.baseRev = null; synced = true; if (state.archive.length || LISTS.some(c => state.cols[c].length) || state.blocks.length) flush(); }
   } catch (e) { lastErr = online() ? (e && (e.message || e.code)) || "error" : ""; }
   synced = true; checkDay(); idle();
 }
